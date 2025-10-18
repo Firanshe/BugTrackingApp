@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "75299740409",
+    "project_id": "bug-tracking-app-f48d4",
+    "storage_bucket": "bug-tracking-app-f48d4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:75299740409:android:bbe7f9954179f3b3c0e028",
+        "android_client_info": {
+          "package_name": "com.BugBaseTechnologies.BugTrackingApp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAG3e5gPjRdc-Qq2MOaU7MuRQgY50HfuJg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:75299740409:android:14c8a873dc62bbbcc0e028",
+        "android_client_info": {
+          "package_name": "com.firanshe.bugtrackingapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAG3e5gPjRdc-Qq2MOaU7MuRQgY50HfuJg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- This item will now appear on the top-right of the toolbar -->
+    <item
+        android:id="@+id/action_open_menu"
+        android:icon="@drawable/ic_menu"
+        android:title="Menu"
+        android:contentDescription="Open menu"
+        app:showAsAction="always" />
+
+</menu>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="filter_projects_array">
+        <item>All Projects</item>
+        <!-- This will be populated dynamically later -->
+    </string-array>
+
+    <string-array name="filter_status_array">
+        <item>All Statuses</item>
+        <item>In Progress</item>
+        <item>Completed</item>
+        <item>On Hold</item>
+    </string-array>
+
+    <string-array name="filter_priority_array">
+        <item>All Priorities</item>
+        <item>High</item>
+        <item>Medium</item>
+        <item>Low</item>
+    </string-array>
+
+    <string-array name="filter_severity_array">
+        <item>Select Severity</item>
+        <item>Critical</item>
+        <item>Major</item>
+        <item>Minor</item>
+        <item>Trivial</item>
+    </string-array>
+    <!-- Reply Preference -->
+    <string-array name="reply_entries">
+        <item>Reply</item>
+        <item>Reply to all</item>
+    </string-array>
+
+    <string-array name="reply_values">
+        <item>reply</item>
+        <item>reply_all</item>
+    </string-array>
+</resources>

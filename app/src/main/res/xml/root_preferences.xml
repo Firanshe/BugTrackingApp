@@ -1,0 +1,36 @@
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory android:title="General">
+
+        <EditTextPreference
+            android:key="signature"
+            android:title="Your signature"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:defaultValue="reply"
+            android:entries="@array/reply_entries"
+            android:entryValues="@array/reply_values"
+            android:key="reply"
+            android:title="Default reply action"
+            app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="Sync">
+
+        <SwitchPreferenceCompat
+            android:key="sync"
+            android:title="Sync email periodically" />
+
+        <SwitchPreferenceCompat
+            android:dependency="sync"
+            android:key="attachment"
+            android:summaryOff="Only download attachments when manually requested"
+            android:summaryOn="Automatically download attachments for upcoming emails"
+            android:title="Download incoming attachments" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
