@@ -14,6 +14,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.firebase.auth.FirebaseAuth;
 
 import java.util.Optional;
 
@@ -137,16 +138,16 @@ public class TeamActivity extends AppCompatActivity implements NavigationView.On
             startActivity(new Intent(this, MySettingsActivity.class));
             finish();
         } else if (id == R.id.nav_logout) {
-            ProjectManager.getInstance().getProjectList().clear();
-            ActivityManager.getInstance().getActivityList().clear();
-            BugManager.getInstance().getBugList().clear();
-            TeamManager.getInstance().clearData(); // Use the new clearData method
+            // --- THIS IS THE FIX ---
+            // The only action needed is to sign out from Firebase. All old managers are gone.
+            FirebaseAuth.getInstance().signOut();
 
             Intent intent = new Intent(this, MainActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
             finish();
         }
+
 
         drawerLayout.closeDrawer(GravityCompat.END);
         return true;

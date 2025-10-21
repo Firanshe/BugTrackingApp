@@ -1,75 +1,80 @@
 package com.example.help;
 
+import android.content.Context;
 import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
-import java.util.List;
+
+import com.google.firebase.firestore.FirebaseFirestore;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Locale;
 
 public class ProjectAdapter extends RecyclerView.Adapter<ProjectAdapter.ProjectViewHolder> {
 
-    private List<ProjectItem> projectList;
+    private final ArrayList<Project> projectList;
 
-    public ProjectAdapter(List<ProjectItem> projectList) {
+    // The constructor correctly takes only the list
+    public ProjectAdapter(ArrayList<Project> projectList) {
         this.projectList = projectList;
     }
 
     @NonNull
     @Override
     public ProjectViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_project, parent, false);
+        Context context = parent.getContext();
+        View view = LayoutInflater.from(context).inflate(R.layout.item_project, parent, false);
         return new ProjectViewHolder(view);
     }
 
     @Override
     public void onBindViewHolder(@NonNull ProjectViewHolder holder, int position) {
-        ProjectItem currentItem = projectList.get(position);
-        holder.projectName.setText(currentItem.projectName);
-        holder.projectDescription.setText(currentItem.projectDescription);
-        holder.creatorProfileImage.setImageResource(currentItem.creatorImageResId);
+        Project currentProject = projectList.get(position);
+        Context context = holder.itemView.getContext();
 
-        // --- THIS IS THE FIX ---
+        holder.titleTextView.setText(currentProject.getProjectName());
+        holder.descriptionTextView.setText(currentProject.getDescription());
+        holder.statusTextView.setText(currentProject.getStatus());
+
+        if (currentProject.getCreatedAt() != null) {
+            SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+            holder.dateTextView.setText(sdf.format(currentProject.getCreatedAt()));
+        } else {
+            holder.dateTextView.setText("");
+        }
+
         holder.detailsButton.setOnClickListener(v -> {
-            // Get the adapter position at the moment of the click
-            int currentPosition = holder.getAdapterPosition();
-            // Ensure the position is valid
-            if (currentPosition != RecyclerView.NO_POSITION) {
-                Intent intent = new Intent(v.getContext(), ProjectDetailsActivity.class);
-                // Pass the correct integer index with the key "PROJECT_INDEX"
-                intent.putExtra("PROJECT_INDEX", currentPosition);
-                v.getContext().startActivity(intent);
+            String projectId = currentProject.getId();
+            if (projectId != null && !projectId.isEmpty()) {
+                Intent intent = new Intent(context, ProjectDetailsActivity.class);
+                intent.putExtra("PROJECT_ID", projectId);
+                context.startActivity(intent);
+            } else {
+                Toast.makeText(context, "Error: Project ID is missing.", Toast.LENGTH_SHORT).show();
             }
         });
-        // --- END OF FIX ---
 
         holder.deleteButton.setOnClickListener(v -> {
             int currentPosition = holder.getAdapterPosition();
             if (currentPosition != RecyclerView.NO_POSITION) {
-                // Get the item to remove using the reliable current position
-                ProjectItem itemToRemove = projectList.get(currentPosition);
-
-                // Remove from the central manager first
-                ProjectManager.getInstance().getProjectList().remove(itemToRemove);
-
-                // Then update the adapter's list
-                projectList.remove(currentPosition);
-
-                notifyItemRemoved(currentPosition);
-                notifyItemRangeChanged(currentPosition, projectList.size());
-                Toast.makeText(v.getContext(), "Project deleted", Toast.LENGTH_SHORT).show();
-
-                // It's good practice to tell the activity to refresh its views
-                if (v.getContext() instanceof ProjectsActivity) {
-                    ((ProjectsActivity) v.getContext()).updateProjectsView();
-                } else if (v.getContext() instanceof MySettingsActivity) {
-                    // Handle if used in MySettingsActivity
-                }
+                String projectId = projectList.get(currentPosition).getId();
+                FirebaseFirestore.getInstance().collection("projects").document(projectId)
+                        .delete()
+                        .addOnSuccessListener(aVoid -> {
+                            projectList.remove(currentPosition);
+                            notifyItemRemoved(currentPosition);
+                            notifyItemRangeChanged(currentPosition, projectList.size());
+                            Toast.makeText(context, "Project deleted successfully", Toast.LENGTH_SHORT).show();
+                        })
+                        .addOnFailureListener(e -> Toast.makeText(context, "Failed to delete project", Toast.LENGTH_SHORT).show());
             }
         });
     }
@@ -79,22 +84,18 @@ public class ProjectAdapter extends RecyclerView.Adapter<ProjectAdapter.ProjectV
         return projectList.size();
     }
 
-    class ProjectViewHolder extends RecyclerView.ViewHolder {
-        ImageView creatorProfileImage;
-        TextView projectName;
-        TextView projectDescription;
-        Button detailsButton;
-        Button deleteButton;
+    public static class ProjectViewHolder extends RecyclerView.ViewHolder {
+        TextView titleTextView, descriptionTextView, statusTextView, dateTextView;
+        Button detailsButton, deleteButton;
 
         public ProjectViewHolder(@NonNull View itemView) {
             super(itemView);
-            creatorProfileImage = itemView.findViewById(R.id.creator_profile_image);
-            projectName = itemView.findViewById(R.id.project_name);
-            projectDescription = itemView.findViewById(R.id.project_description);
+            titleTextView = itemView.findViewById(R.id.project_name);
+            descriptionTextView = itemView.findViewById(R.id.project_description);
+            statusTextView = itemView.findViewById(R.id.project_status);
+            dateTextView = itemView.findViewById(R.id.project_date);
             detailsButton = itemView.findViewById(R.id.details_button);
             deleteButton = itemView.findViewById(R.id.delete_button);
         }
     }
 }
-
-

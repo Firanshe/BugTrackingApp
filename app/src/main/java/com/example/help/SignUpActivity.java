@@ -2,19 +2,17 @@ package com.example.help;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.Log;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
 import com.google.android.material.textfield.TextInputEditText;
-import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserProfileChangeRequest;
@@ -25,130 +23,141 @@ import java.util.Map;
 
 public class SignUpActivity extends AppCompatActivity {
 
-    private TextInputEditText fullNameEditText, emailEditText, passwordEditText, confirmPasswordEditText;
-    private AutoCompleteTextView roleDropdownMenu;
+    private static final String TAG = "SignUpActivity";
+
+    // --- Views from your XML layout ---
+    private TextInputEditText nameInput, emailInput, passwordInput, confirmPasswordInput;
+    private AutoCompleteTextView roleDropdown;
     private Button signUpButton, backToLoginButton;
+
+    // --- Firebase ---
     private FirebaseAuth mAuth;
     private FirebaseFirestore db;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // This must match your XML file name
         setContentView(R.layout.activity_signup);
-
-        fullNameEditText = findViewById(R.id.full_name_edit_text);
-        emailEditText = findViewById(R.id.email_edit_text_signup);
-        passwordEditText = findViewById(R.id.password_edit_text_signup);
-        confirmPasswordEditText = findViewById(R.id.confirm_password_edit_text);
-        roleDropdownMenu = findViewById(R.id.role_dropdown_menu);
-        signUpButton = findViewById(R.id.signup_button);
-        backToLoginButton = findViewById(R.id.back_to_login_button);
 
         mAuth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
 
-        String[] roles = {"Tester", "Developer"};
+        // --- Find views using YOUR specific IDs ---
+        nameInput = findViewById(R.id.full_name_edit_text);
+        emailInput = findViewById(R.id.email_edit_text_signup);
+        passwordInput = findViewById(R.id.password_edit_text_signup);
+        confirmPasswordInput = findViewById(R.id.confirm_password_edit_text);
+        roleDropdown = findViewById(R.id.role_dropdown_menu);
+        signUpButton = findViewById(R.id.signup_button);
+        backToLoginButton = findViewById(R.id.back_to_login_button);
+
+        // --- Setup Listeners and Dropdown ---
+        setupDropdown();
+        setupListeners();
+    }
+
+    private void setupDropdown() {
+        // You can define these roles in your strings.xml for better practice
+        String[] roles = new String[]{"Tester", "Developer", "Project Manager"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, roles);
-        roleDropdownMenu.setAdapter(adapter);
-
-        signUpButton.setOnClickListener(v -> createAccount());
-        backToLoginButton.setOnClickListener(v -> finish());
+        roleDropdown.setAdapter(adapter);
     }
 
-    private void createAccount() {
-        String fullName = fullNameEditText.getText().toString().trim();
-        String email = emailEditText.getText().toString().trim();
-        String password = passwordEditText.getText().toString().trim();
-        String confirmPassword = confirmPasswordEditText.getText().toString().trim();
-        String role = roleDropdownMenu.getText().toString().trim();
+    private void setupListeners() {
+        signUpButton.setOnClickListener(v -> registerUser());
+        backToLoginButton.setOnClickListener(v -> finish()); // Simply closes this activity
+    }
 
-        if (fullName.isEmpty() || email.isEmpty() || password.isEmpty() || confirmPassword.isEmpty() || role.isEmpty()) {
-            Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show();
+    private void registerUser() {
+        // --- 1. Get all user input ---
+        String name = nameInput.getText().toString().trim();
+        String email = emailInput.getText().toString().trim();
+        String password = passwordInput.getText().toString().trim();
+        String confirmPassword = confirmPasswordInput.getText().toString().trim();
+        String role = roleDropdown.getText().toString();
+
+        // --- 2. Validate all inputs ---
+        if (TextUtils.isEmpty(name)) {
+            nameInput.setError("Full Name is required.");
+            nameInput.requestFocus();
             return;
         }
-
-        if (!password.equals(confirmPassword)) {
-            Toast.makeText(this, "Passwords do not match", Toast.LENGTH_SHORT).show();
+        if (TextUtils.isEmpty(email)) {
+            emailInput.setError("Email is required.");
+            emailInput.requestFocus();
             return;
         }
-
         if (password.length() < 6) {
-            Toast.makeText(this, "Password must be at least 6 characters", Toast.LENGTH_SHORT).show();
+            passwordInput.setError("Password must be at least 6 characters.");
+            passwordInput.requestFocus();
+            return;
+        }
+        if (!password.equals(confirmPassword)) {
+            confirmPasswordInput.setError("Passwords do not match.");
+            confirmPasswordInput.requestFocus();
+            return;
+        }
+        if (TextUtils.isEmpty(role)) {
+            roleDropdown.setError("Please select a role.");
+            roleDropdown.requestFocus();
             return;
         }
 
+        // Show progress (if you add a ProgressBar to your XML) and disable button
+        signUpButton.setEnabled(false);
+        Toast.makeText(this, "Creating Account...", Toast.LENGTH_SHORT).show();
+
+        // --- 3. Create User in Firebase Auth ---
         mAuth.createUserWithEmailAndPassword(email, password)
-                .addOnCompleteListener(this, new OnCompleteListener<AuthResult>() {
-                    @Override
-                    public void onComplete(@NonNull Task<AuthResult> task) {
-                        if (task.isSuccessful()) {
-                            // Firebase Auth successful - now update profile and save to Firestore
-                            FirebaseUser user = mAuth.getCurrentUser();
-                            if (user != null) {
-                                updateUserProfile(user, fullName, email, role);
-                            }
-                        } else {
-                            Toast.makeText(SignUpActivity.this, "Registration failed: " + task.getException().getMessage(), Toast.LENGTH_LONG).show();
-                        }
-                    }
-                });
-    }
-
-    private void updateUserProfile(FirebaseUser user, String fullName, String email, String role) {
-        UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
-                .setDisplayName(fullName)
-                .build();
-
-        user.updateProfile(profileUpdates)
-                .addOnCompleteListener(task -> {
+                .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful()) {
-                        Log.d("SignUp", "User profile updated with display name");
-                        saveUserToFirestore(user, fullName, email, role);
+                        Log.d(TAG, "createUserWithEmail:success");
+                        FirebaseUser user = mAuth.getCurrentUser();
+                        // --- 4. If Auth succeeds, save all details to Firestore ---
+                        updateUserProfileAndFirestore(user, name, email, role);
                     } else {
-                        Log.w("SignUp", "Failed to update profile, but still saving to Firestore");
-                        saveUserToFirestore(user, fullName, email, role);
+                        // If Auth fails, show an error and re-enable button
+                        Log.w(TAG, "createUserWithEmail:failure", task.getException());
+                        Toast.makeText(SignUpActivity.this, "Authentication failed: " + task.getException().getMessage(), Toast.LENGTH_LONG).show();
+                        signUpButton.setEnabled(true);
                     }
                 });
     }
 
-    private void saveUserToFirestore(FirebaseUser user, String fullName, String email, String role) {
-        Map<String, Object> userData = new HashMap<>();
-        userData.put("fullName", fullName);
-        userData.put("email", email);
-        userData.put("role", role);
-        userData.put("uid", user.getUid()); // Store Firebase UID
-        userData.put("createdAt", System.currentTimeMillis());
-        userData.put("lastLogin", System.currentTimeMillis());
-        userData.put("displayName", fullName); // Add displayName for consistency
+    private void updateUserProfileAndFirestore(FirebaseUser user, String name, String email, String role) {
+        // Update the user's display name in Firebase Auth
+        UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
+                .setDisplayName(name)
+                .build();
+        user.updateProfile(profileUpdates);
 
-        // Use auto-generated document ID (like your empty documents) but WITH data
-        db.collection("users")
-                .add(userData)
-                .addOnSuccessListener(documentReference -> {
-                    Log.d("Firestore", "User saved to Firestore with ID: " + documentReference.getId());
+        // --- Create a document in the 'users' collection in Firestore ---
+        Map<String, Object> userDocument = new HashMap<>();
+        userDocument.put("displayName", name);
+        userDocument.put("email", email);
+        userDocument.put("role", role); // Save the selected role
+        userDocument.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
 
-                    // Also save to local UserManager
-                    UserManager.getInstance().setLoggedInUsername(fullName);
-                    UserManager.getInstance().setCurrentUserId(documentReference.getId());
-
+        db.collection("users").document(user.getUid())
+                .set(userDocument)
+                .addOnSuccessListener(aVoid -> {
+                    // --- SUCCESS! NAVIGATE TO DASHBOARD ---
+                    Log.d(TAG, "User document successfully created in Firestore.");
                     Toast.makeText(SignUpActivity.this, "Account Created Successfully!", Toast.LENGTH_SHORT).show();
-                    startActivity(new Intent(SignUpActivity.this, DashboardActivity.class));
-                    finishAffinity();
+
+                    // Navigate to the Dashboard
+                    Intent intent = new Intent(SignUpActivity.this, DashboardActivity.class);
+                    // Clear the back stack so the user can't go back to the sign-up page
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    startActivity(intent);
+                    finish(); // Close the SignUpActivity
                 })
                 .addOnFailureListener(e -> {
-                    Log.e("Firestore", "Error saving user to Firestore: " + e.getMessage());
-                    Toast.makeText(SignUpActivity.this, "Account created but error saving details: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    // Still proceed to dashboard even if Firestore fails
-                    proceedToDashboard(fullName);
+                    // If Firestore fails, show an error and re-enable the button
+                    Log.w(TAG, "Error creating user document in Firestore", e);
+                    signUpButton.setEnabled(true);
+                    Toast.makeText(SignUpActivity.this, "Error saving user profile.", Toast.LENGTH_SHORT).show();
                 });
-    }
-
-    private void proceedToDashboard(String fullName) {
-        // Save to local UserManager
-        UserManager.getInstance().setLoggedInUsername(fullName);
-
-        Intent intent = new Intent(SignUpActivity.this, DashboardActivity.class);
-        startActivity(intent);
-        finishAffinity();
     }
 }

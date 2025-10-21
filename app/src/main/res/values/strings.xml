@@ -1,3 +1,19 @@
 <resources>
     <string name="app_name">help</string>
+    <!-- ... any other strings you have ... -->
+
+    <!-- ARRAYS FOR CREATION (WITHOUT "All") -->
+    <string-array name="create_status_array">
+        <item>New</item>
+        <item>In Progress</item>
+        <item>Completed</item>
+        <item>On Hold</item>
+    </string-array>
+
+    <string-array name="create_priority_array">
+        <item>Low</item>
+        <item>Medium</item>
+        <item>High</item>
+        <item>Urgent</item>
+    </string-array>
 </resources>

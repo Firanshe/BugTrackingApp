@@ -1,9 +1,7 @@
 package com.example.help;
 
-import android.content.Intent;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -12,59 +10,69 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
+
 import java.util.ArrayList;
-import java.util.stream.Collectors;
+import java.util.HashMap;
+import java.util.Map;
 
-// --- THIS IS THE FIX (Part 1) ---
-// Implement the OnBugDeletedListener interface
-public class ProjectDetailsActivity extends AppCompatActivity implements BugAdapter.OnBugDeletedListener {
+public class ProjectDetailsActivity extends AppCompatActivity {
 
-    private ProjectItem currentProject;
-    private ArrayList<BugItem> associatedBugs = new ArrayList<>();
+    private static final String TAG = "ProjectDetailsActivity";
+
+    // --- Data ---
+    private String projectId;
+    private ArrayList<Bug> associatedBugs = new ArrayList<>();
     private ArrayList<Comment> commentList = new ArrayList<>();
 
+    // --- Views ---
     private ImageButton backButton, editButton;
     private TextView titleTextView, statusTextView, priorityTextView, descriptionTextView, noBugsTextView;
     private RecyclerView bugsRecyclerView, commentsRecyclerView;
     private EditText commentInput;
     private Button postCommentButton;
 
+    // --- Adapters ---
     private BugAdapter bugAdapter;
     private CommentAdapter commentAdapter;
+
+    // --- Firebase ---
+    private FirebaseFirestore db;
+    private FirebaseAuth mAuth;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_project_details);
 
-        int projectIndex = getIntent().getIntExtra("PROJECT_INDEX", -1);
-
-        if (projectIndex == -1) {
-            Toast.makeText(this, "Error: Project not found.", Toast.LENGTH_LONG).show();
+        // --- Get Project ID from Intent ---
+        projectId = getIntent().getStringExtra("PROJECT_ID");
+        if (projectId == null || projectId.isEmpty()) {
+            Toast.makeText(this, "Error: Project ID not found.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
 
-        currentProject = ProjectManager.getInstance().getProjectList().get(projectIndex);
+        // --- Initialize Firebase ---
+        db = FirebaseFirestore.getInstance();
+        mAuth = FirebaseAuth.getInstance();
 
+        // --- Setup UI ---
         findViews();
-        setupListeners();
-        populateViews();
-        loadAssociatedBugs();
         setupRecyclerViews();
-        loadComments();
-    }
+        setupListeners();
 
-    // --- THIS IS THE FIX (Part 2) ---
-    // Add the required onBugDeleted method from the interface
-    @Override
-    public void onBugDeleted() {
-        // When a bug is deleted from the adapter, reload the list to update the UI
+        // --- Load Data from Firestore ---
+        loadProjectDetails();
         loadAssociatedBugs();
+        loadComments();
     }
 
     private void findViews() {
@@ -79,112 +87,131 @@ public class ProjectDetailsActivity extends AppCompatActivity implements BugAdap
         commentsRecyclerView = findViewById(R.id.comments_recycler_view);
         commentInput = findViewById(R.id.comment_input);
         postCommentButton = findViewById(R.id.post_comment_button);
-
-        TextView toolbarTitle = findViewById(R.id.toolbar_title_project_details);
-        toolbarTitle.setText(currentProject.projectName);
-    }
-
-    private void setupListeners() {
-        backButton.setOnClickListener(v -> finish());
-
-        editButton.setOnClickListener(v -> {
-            Toast.makeText(this, "Edit functionality not yet implemented.", Toast.LENGTH_SHORT).show();
-        });
-
-        postCommentButton.setOnClickListener(v -> {
-            String commentText = commentInput.getText().toString().trim();
-            if (!commentText.isEmpty()) {
-                commentList.add(0, new Comment("You", commentText, "Just now", R.drawable.ic_launcher_foreground));
-                commentAdapter.notifyItemInserted(0);
-                commentsRecyclerView.scrollToPosition(0);
-                commentInput.setText("");
-            } else {
-                Toast.makeText(this, "Cannot post an empty comment.", Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
-
-    private void populateViews() {
-        titleTextView.setText(currentProject.projectName);
-        descriptionTextView.setText(currentProject.projectDescription);
-
-        statusTextView.setText("Status: " + currentProject.status);
-        setTagBackgroundColor(statusTextView, currentProject.status);
-
-        priorityTextView.setText("Priority: " + currentProject.priority);
-        setTagBackgroundColor(priorityTextView, currentProject.priority);
     }
 
     private void setupRecyclerViews() {
-        bugAdapter = new BugAdapter(associatedBugs, this);
+        // Setup Bug Adapter
+        bugAdapter = new BugAdapter(associatedBugs, this); // Assuming BugAdapter accepts ArrayList<Bug>
         bugsRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         bugsRecyclerView.setAdapter(bugAdapter);
 
+        // Setup Comment Adapter
         commentAdapter = new CommentAdapter(commentList);
         commentsRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         commentsRecyclerView.setAdapter(commentAdapter);
     }
 
-    private void loadAssociatedBugs() {
-        ArrayList<BugItem> allBugs = BugManager.getInstance().getBugList();
-        associatedBugs.clear();
-        associatedBugs.addAll(
-                allBugs.stream()
-                        .filter(bug -> bug.projectName.equals(currentProject.projectName))
-                        .collect(Collectors.toCollection(ArrayList::new))
-        );
+    private void setupListeners() {
+        backButton.setOnClickListener(v -> finish());
+        editButton.setOnClickListener(v -> Toast.makeText(this, "Edit not implemented.", Toast.LENGTH_SHORT).show());
+        postCommentButton.setOnClickListener(v -> postComment());
+    }
 
+    private void loadProjectDetails() {
+        db.collection("projects").document(projectId).get()
+                .addOnSuccessListener(documentSnapshot -> {
+                    if (documentSnapshot.exists()) {
+                        String name = documentSnapshot.getString("projectName");
+                        String description = documentSnapshot.getString("description");
+                        String status = documentSnapshot.getString("status");
+                        String priority = documentSnapshot.getString("priority");
+
+                        titleTextView.setText(name);
+                        descriptionTextView.setText(description);
+                        statusTextView.setText("Status: " + status);
+                        priorityTextView.setText("Priority: " + priority);
+
+                        // Update toolbar title as well
+                        TextView toolbarTitle = findViewById(R.id.toolbar_title_project_details);
+                        toolbarTitle.setText(name);
+                    } else {
+                        Toast.makeText(this, "Project data not found.", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .addOnFailureListener(e -> Log.e(TAG, "Error loading project details", e));
+    }
+
+    private void loadAssociatedBugs() {
+        // Query the 'bugs' collection for documents where 'projectId' matches our current project's ID
+        db.collection("bugs")
+                .whereEqualTo("projectId", projectId)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .get()
+                .addOnSuccessListener(queryDocumentSnapshots -> {
+                    associatedBugs.clear();
+                    for (DocumentSnapshot doc : queryDocumentSnapshots) {
+                        Bug bug = doc.toObject(Bug.class); // Assuming you have a Bug.java model class
+                        bug.setId(doc.getId()); // Store the document ID
+                        associatedBugs.add(bug);
+                    }
+                    bugAdapter.notifyDataSetChanged();
+                    updateNoBugsTextView();
+                    Log.d(TAG, "Loaded " + associatedBugs.size() + " bugs.");
+                })
+                .addOnFailureListener(e -> Log.e(TAG, "Error loading associated bugs", e));
+    }
+
+    private void loadComments() {
+        db.collection("projects").document(projectId).collection("comments")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .get()
+                .addOnSuccessListener(queryDocumentSnapshots -> {
+                    commentList.clear();
+                    for (DocumentSnapshot doc : queryDocumentSnapshots) {
+                        Comment comment = doc.toObject(Comment.class); // Assuming you have a Comment.java model
+                        commentList.add(comment);
+                    }
+                    commentAdapter.notifyDataSetChanged();
+                    Log.d(TAG, "Loaded " + commentList.size() + " comments.");
+                })
+                .addOnFailureListener(e -> Log.e(TAG, "Error loading comments", e));
+    }
+
+    private void postComment() {
+        String commentText = commentInput.getText().toString().trim();
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+
+        if (commentText.isEmpty()) {
+            Toast.makeText(this, "Cannot post an empty comment.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (currentUser == null) {
+            Toast.makeText(this, "You must be logged in to comment.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        postCommentButton.setEnabled(false);
+
+        // Create a Map for the new comment
+        Map<String, Object> commentData = new HashMap<>();
+        commentData.put("text", commentText);
+        commentData.put("authorName", currentUser.getDisplayName());
+        commentData.put("authorId", currentUser.getUid());
+        commentData.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+
+        // Save the comment to a subcollection within the project document
+        db.collection("projects").document(projectId).collection("comments")
+                .add(commentData)
+                .addOnSuccessListener(documentReference -> {
+                    commentInput.setText("");
+                    postCommentButton.setEnabled(true);
+                    Toast.makeText(this, "Comment posted.", Toast.LENGTH_SHORT).show();
+                    loadComments(); // Refresh the comments list
+                })
+                .addOnFailureListener(e -> {
+                    postCommentButton.setEnabled(true);
+                    Toast.makeText(this, "Failed to post comment.", Toast.LENGTH_SHORT).show();
+                    Log.e(TAG, "Error posting comment", e);
+                });
+    }
+
+    private void updateNoBugsTextView() {
         if (associatedBugs.isEmpty()) {
             noBugsTextView.setVisibility(View.VISIBLE);
             bugsRecyclerView.setVisibility(View.GONE);
         } else {
             noBugsTextView.setVisibility(View.GONE);
             bugsRecyclerView.setVisibility(View.VISIBLE);
-        }
-
-        // Always notify the adapter after changing the data source
-        if (bugAdapter != null) {
-            bugAdapter.notifyDataSetChanged();
-        }
-    }
-
-    private void loadComments() {
-        if (commentList.isEmpty()) {
-            commentList.add(new Comment("System", "This is the beginning of the comment thread.", "1d ago", R.drawable.ic_launcher_foreground));
-        }
-        if (commentAdapter != null) {
-            commentAdapter.notifyDataSetChanged();
-        }
-    }
-
-    private void setTagBackgroundColor(TextView textView, String text) {
-        int colorRes;
-        switch (text.toLowerCase()) {
-            case "high":
-            case "critical":
-                colorRes = R.color.red;
-                break;
-            case "medium":
-                colorRes = R.color.orange;
-                break;
-            case "low":
-                colorRes = R.color.yellow;
-                break;
-            case "in progress":
-            case "open":
-                colorRes = R.color.blue;
-                break;
-            case "completed":
-                colorRes = R.color.green;
-                break;
-            default:
-                colorRes = R.color.grey;
-                break;
-        }
-
-        Drawable background = textView.getBackground().mutate();
-        if (background instanceof GradientDrawable) {
-            ((GradientDrawable) background).setColor(ContextCompat.getColor(this, colorRes));
         }
     }
 }

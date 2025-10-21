@@ -10,6 +10,7 @@ import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -19,13 +20,20 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.android.material.navigation.NavigationView;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.QuerySnapshot;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
-public class BugsReportedActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener, BugAdapter.OnBugDeletedListener {
+// --- FIX 1: The 'OnBugDeletedListener' is no longer needed and is removed. ---
+public class BugsReportedActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
 
     private DrawerLayout drawerLayout;
     private ImageButton menuButton;
@@ -35,20 +43,30 @@ public class BugsReportedActivity extends AppCompatActivity implements Navigatio
     private NavigationView navigationView;
     private Spinner projectsSpinner, statusSpinner, prioritySpinner;
 
-    private ArrayList<BugItem> fullBugList = BugManager.getInstance().getBugList();
+    // --- FIX 2: Use the new 'Bug' model class and get data from Firestore. ---
+    private ArrayList<Bug> bugList = new ArrayList<>();
     private BugAdapter bugAdapter;
-    private ArrayList<BugItem> filteredBugList = new ArrayList<>();
+
+    // --- Firebase ---
+    private FirebaseFirestore db;
 
     // Request codes
     private static final int CREATE_BUG_REQUEST = 2;
-    private static final int VIEW_BUG_DETAILS_REQUEST = 4;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_bugs_reported);
 
-        // --- Find all views ---
+        db = FirebaseFirestore.getInstance();
+
+        findViews();
+        setupListeners();
+        setupRecyclerView();
+        setupSpinners();
+    }
+
+    private void findViews() {
         drawerLayout = findViewById(R.id.drawer_layout_bugs);
         menuButton = findViewById(R.id.menu_button_bugs);
         navigationView = findViewById(R.id.navigation_view_bugs);
@@ -58,8 +76,9 @@ public class BugsReportedActivity extends AppCompatActivity implements Navigatio
         projectsSpinner = findViewById(R.id.spinner_bugs_projects);
         statusSpinner = findViewById(R.id.spinner_bugs_status);
         prioritySpinner = findViewById(R.id.spinner_bugs_priority);
+    }
 
-        // --- Setup Listeners ---
+    private void setupListeners() {
         navigationView.setNavigationItemSelectedListener(this);
         menuButton.setOnClickListener(v -> {
             if (!drawerLayout.isDrawerOpen(GravityCompat.END)) {
@@ -72,68 +91,29 @@ public class BugsReportedActivity extends AppCompatActivity implements Navigatio
             startActivityForResult(intent, CREATE_BUG_REQUEST);
         });
 
-        setupRecyclerView();
-        setupSpinners();
-        applyFilters();
-    }
-
-    @Override
-    public void onBugDeleted() {
-        // When a bug is deleted in the adapter, it calls this method.
-        // We just need to re-apply the filters to refresh the view.
-        applyFilters();
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-
-        if (requestCode == CREATE_BUG_REQUEST && resultCode == RESULT_OK && data != null) {
-            int bugIndex = data.getIntExtra("BUG_INDEX", -1);
-            String bugTitle = data.getStringExtra("NEW_BUG_TITLE");
-            String bugProject = data.getStringExtra("NEW_BUG_PROJECT");
-            String bugPriority = data.getStringExtra("NEW_BUG_PRIORITY");
-            String bugSeverity = data.getStringExtra("NEW_BUG_SEVERITY");
-            String bugDesc = data.getStringExtra("NEW_BUG_DESC");
-            ArrayList<String> bugSteps = data.getStringArrayListExtra("NEW_BUG_STEPS");
-            String bugExpected = data.getStringExtra("NEW_BUG_EXPECTED");
-            String bugActual = data.getStringExtra("NEW_BUG_ACTUAL");
-            String bugDevice = data.getStringExtra("NEW_BUG_DEVICE");
-            String bugLogs = data.getStringExtra("NEW_BUG_LOGS");
-            ArrayList<String> bugScreenshots = data.getStringArrayListExtra("NEW_BUG_SCREENSHOTS");
-
-            if (bugIndex != -1) {
-                BugItem bugToUpdate = BugManager.getInstance().getBugList().get(bugIndex);
-                bugToUpdate.bugName = bugTitle;
-                bugToUpdate.bugDescription = bugDesc;
-                bugToUpdate.projectName = bugProject;
-                bugToUpdate.priority = bugPriority;
-                bugToUpdate.severity = bugSeverity;
-                bugToUpdate.stepsToReproduce = bugSteps;
-                bugToUpdate.expectedBehaviour = bugExpected;
-                bugToUpdate.actualBehaviour = bugActual;
-                bugToUpdate.deviceInfo = bugDevice;
-                bugToUpdate.crashLogs = bugLogs;
-                bugToUpdate.screenshotUris = bugScreenshots;
-            } else {
-                BugManager.getInstance().addBug(
-                        new BugItem(bugTitle, bugDesc, R.drawable.ic_launcher_foreground,
-                                /* "In Progress", */ bugPriority, bugProject, bugSeverity, bugSteps,
-                                bugExpected, bugActual, bugDevice, bugLogs, bugScreenshots)
-                );
-
-                ActivityManager.getInstance().addActivity(
-                        new ActivityItem(R.drawable.ic_launcher_foreground, "You reported a new bug: '" + bugTitle + "'", "Just now")
-                );
+        // Add a listener to re-fetch data when a filter is changed
+        AdapterView.OnItemSelectedListener filterListener = new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                fetchBugsFromFirestore();
             }
-            applyFilters();
-            updateProjectsSpinner();
-        } else if (requestCode == VIEW_BUG_DETAILS_REQUEST && resultCode == BugDetailsActivity.RESULT_DATA_CHANGED) {
-            applyFilters();
-        }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        };
+        projectsSpinner.setOnItemSelectedListener(filterListener);
+        statusSpinner.setOnItemSelectedListener(filterListener);
+        prioritySpinner.setOnItemSelectedListener(filterListener);
+    }
+
+    private void setupRecyclerView() {
+        // --- FIX 3: Initialize the adapter with the correct 'Bug' list. ---
+        bugAdapter = new BugAdapter(bugList, this);
+        bugsRecyclerView.setLayoutManager(new LinearLayoutManager(this));
+        bugsRecyclerView.setAdapter(bugAdapter);
     }
 
     private void setupSpinners() {
+        // Setup static spinners for status and priority
         ArrayAdapter<CharSequence> statusAdapter = ArrayAdapter.createFromResource(this,
                 R.array.filter_status_array, android.R.layout.simple_spinner_item);
         statusAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -144,125 +124,114 @@ public class BugsReportedActivity extends AppCompatActivity implements Navigatio
         priorityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         prioritySpinner.setAdapter(priorityAdapter);
 
-        updateProjectsSpinner();
+        // Fetch project names from Firestore for the project spinner
+        fetchProjectsForSpinner();
+    }
 
-        AdapterView.OnItemSelectedListener filterListener = new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                applyFilters();
+    private void fetchProjectsForSpinner() {
+        db.collection("projects").orderBy("projectName").get().addOnSuccessListener(queryDocumentSnapshots -> {
+            List<String> projectNames = new ArrayList<>();
+            projectNames.add("All Projects"); // Add the "All" option first
+            for (QueryDocumentSnapshot document : queryDocumentSnapshots) {
+                projectNames.add(document.getString("projectName"));
             }
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        };
-        projectsSpinner.setOnItemSelectedListener(filterListener);
-        statusSpinner.setOnItemSelectedListener(filterListener);
-        prioritySpinner.setOnItemSelectedListener(filterListener);
+            ArrayAdapter<String> projectsAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, projectNames);
+            projectsAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            projectsSpinner.setAdapter(projectsAdapter);
+
+            // After setting up the spinners, do the initial data fetch
+            fetchBugsFromFirestore();
+        });
     }
 
-    private void updateProjectsSpinner() {
-        List<String> projectNames = new ArrayList<>();
-        projectNames.add("All Projects");
-        for (ProjectItem item : ProjectManager.getInstance().getProjectList()) {
-            projectNames.add(item.projectName);
-        }
-        ArrayAdapter<String> projectsAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, projectNames);
-        projectsAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        projectsSpinner.setAdapter(projectsAdapter);
-    }
+    private void fetchBugsFromFirestore() {
+        // Start with a basic query
+        Query query = db.collection("bugs");
 
-    public void applyFilters() {
-        if (projectsSpinner == null || statusSpinner == null || prioritySpinner == null) return;
-
+        // Get filter values
         String selectedProject = projectsSpinner.getSelectedItem().toString();
         String selectedStatus = statusSpinner.getSelectedItem().toString();
         String selectedPriority = prioritySpinner.getSelectedItem().toString();
 
-        ArrayList<BugItem> tempList = new ArrayList<>(fullBugList);
-
+        // Apply filters to the query
         if (!selectedProject.equals("All Projects")) {
-            tempList = tempList.stream()
-                    .filter(b -> b.projectName.equals(selectedProject))
-                    .collect(Collectors.toCollection(ArrayList::new));
+            query = query.whereEqualTo("projectName", selectedProject);
         }
         if (!selectedStatus.equals("All Statuses")) {
-            tempList = tempList.stream()
-                    .filter(b -> b.status.equals(selectedStatus))
-                    .collect(Collectors.toCollection(ArrayList::new));
+            query = query.whereEqualTo("status", selectedStatus);
         }
         if (!selectedPriority.equals("All Priorities")) {
-            tempList = tempList.stream()
-                    .filter(b -> b.priority.equals(selectedPriority))
-                    .collect(Collectors.toCollection(ArrayList::new));
+            query = query.whereEqualTo("priority", selectedPriority);
         }
 
-        filteredBugList.clear();
-        filteredBugList.addAll(tempList);
-
-        updateBugsView();
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        applyFilters();
-        updateProjectsSpinner();
-    }
-
-    private void setupRecyclerView() {
-        bugAdapter = new BugAdapter(filteredBugList, this);
-        bugsRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-        bugsRecyclerView.setAdapter(bugAdapter);
+        // Execute the query
+        query.orderBy("createdAt", Query.Direction.DESCENDING).get().addOnSuccessListener(queryDocumentSnapshots -> {
+            bugList.clear();
+            for (QueryDocumentSnapshot document : queryDocumentSnapshots) {
+                Bug bug = document.toObject(Bug.class);
+                bug.setId(document.getId()); // IMPORTANT: Set the document ID
+                bugList.add(bug);
+            }
+            updateBugsView();
+        }).addOnFailureListener(e -> {
+            Toast.makeText(BugsReportedActivity.this, "Failed to load bugs.", Toast.LENGTH_SHORT).show();
+        });
     }
 
     private void updateBugsView() {
-        if (bugsRecyclerView != null && noBugsView != null) {
-            if (filteredBugList.isEmpty()) {
-                noBugsView.setVisibility(View.VISIBLE);
-                bugsRecyclerView.setVisibility(View.GONE);
-            } else {
-                noBugsView.setVisibility(View.GONE);
-                bugsRecyclerView.setVisibility(View.VISIBLE);
-                bugAdapter.notifyDataSetChanged();
-            }
+        bugAdapter.notifyDataSetChanged();
+        if (bugList.isEmpty()) {
+            noBugsView.setVisibility(View.VISIBLE);
+            bugsRecyclerView.setVisibility(View.GONE);
+        } else {
+            noBugsView.setVisibility(View.GONE);
+            bugsRecyclerView.setVisibility(View.VISIBLE);
         }
     }
 
     @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        // If we come back from creating a bug, refresh the list
+        if (requestCode == CREATE_BUG_REQUEST && resultCode == RESULT_OK) {
+            fetchBugsFromFirestore();
+        }
+    }
+
+    @Overridepublic
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
+        Intent intent = null;
 
-        // --- THIS IS THE FIX ---
         if (id == R.id.nav_dashboard) {
-            startActivity(new Intent(this, DashboardActivity.class));
-            finish();
+            intent = new Intent(this, DashboardActivity.class);
         } else if (id == R.id.nav_projects) {
-            startActivity(new Intent(this, ProjectsActivity.class));
-            finish();
-        } else if (id == R.id.nav_bugs_reported) {
-            // Already here, do nothing.
-        } else if (id == R.id.nav_join_create_team) { // <-- THIS BLOCK WAS MISSING
-            startActivity(new Intent(this, TeamActivity.class));
-            finish();
+            // --- THIS IS THE FIX ---
+            // Changed to use ProjectsActivity, which exists in your project.
+            intent = new Intent(this, ProjectsActivity.class);
+        } else if (id == R.id.nav_join_create_team) {
+            Toast.makeText(this, "Team functionality not yet implemented.", Toast.LENGTH_SHORT).show();
         } else if (id == R.id.nav_profile) {
-            startActivity(new Intent(this, MyProfileActivity.class));
-            finish();
+            intent = new Intent(this, MyProfileActivity.class);
         } else if (id == R.id.nav_settings) {
-            startActivity(new Intent(this, MySettingsActivity.class));
-            finish();
+            Toast.makeText(this, "Settings functionality not yet implemented.", Toast.LENGTH_SHORT).show();
         } else if (id == R.id.nav_logout) {
-            ProjectManager.getInstance().getProjectList().clear();
-            ActivityManager.getInstance().getActivityList().clear();
-            BugManager.getInstance().getBugList().clear();
-            Intent intent = new Intent(this, MainActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
+            FirebaseAuth.getInstance().signOut();
+            Intent logoutIntent = new Intent(this, MainActivity.class);
+            logoutIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(logoutIntent);
             finish();
         }
-        // --- END OF FIX ---
+
+        if (intent != null) {
+            startActivity(intent);
+        }
 
         drawerLayout.closeDrawer(GravityCompat.END);
         return true;
     }
+
+
 
     @Override
     public void onBackPressed() {

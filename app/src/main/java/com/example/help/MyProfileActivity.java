@@ -2,41 +2,36 @@ package com.example.help;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.MenuItem;
+import android.util.Log;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.LayoutInflater;
 import android.widget.Button;
 import android.widget.ImageButton;
-import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.navigation.NavigationView;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
 
-import java.util.ArrayList;
+public class MyProfileActivity extends AppCompatActivity {
 
-public class MyProfileActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
+    private static final String TAG = "MyProfileActivity";
 
+    // --- Views from your XML layout ---
     private DrawerLayout drawerLayout;
-    private NavigationView navigationView;
     private ImageButton menuButton;
+    private TextView userNameText, userEmailText;
+    private TextView bugsReportedStat, bugsCompletedStat;
+    private Button logoutButton, loginButton;
+    private NavigationView navigationView;
 
-    // --- FIX: Add TextView for the profile name/email ---
-    private TextView profileNameTextView, profileEmailTextView, bugsReportedStat, bugsCompletedStat;
-    private RecyclerView activityRecyclerView;
-    private Button loginButton, logoutButton;
-
-    // Firebase Auth
+    // --- Firebase ---
+    private FirebaseFirestore db;
     private FirebaseAuth mAuth;
 
     @Override
@@ -44,220 +39,130 @@ public class MyProfileActivity extends AppCompatActivity implements NavigationVi
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_my_profile);
 
-        // Initialize Firebase Auth
+        // --- Initialize Firebase ---
+        db = FirebaseFirestore.getInstance();
         mAuth = FirebaseAuth.getInstance();
 
-        findViews();
-        setupNavigationDrawer();
-        setupLoginLogoutButtons();
-        loadUserData();
-        updateUI();
-    }
-
-    private void findViews() {
+        // --- Find views using the IDs from your XML ---
         drawerLayout = findViewById(R.id.drawer_layout_profile);
-        navigationView = findViewById(R.id.navigation_view_profile);
         menuButton = findViewById(R.id.menu_button_profile);
+        navigationView = findViewById(R.id.navigation_view_profile);
 
-        // --- FIX: Find the TextView for the profile name by its ID ---
-        profileNameTextView = findViewById(R.id.profile_name);
-        profileEmailTextView = findViewById(R.id.profile_email);
+        userNameText = findViewById(R.id.profile_name);
+        userEmailText = findViewById(R.id.profile_email);
+
         bugsReportedStat = findViewById(R.id.bugs_reported_stat);
         bugsCompletedStat = findViewById(R.id.bugs_completed_stat);
-        activityRecyclerView = findViewById(R.id.profile_activity_recycler_view);
 
-        // Login/Logout buttons
-        loginButton = findViewById(R.id.login_button);
         logoutButton = findViewById(R.id.logout_button);
+        loginButton = findViewById(R.id.login_button);
+
+        // --- Setup Listeners ---
+        setupListeners();
     }
 
-    private void setupNavigationDrawer() {
-        navigationView.setNavigationItemSelectedListener(this);
-        menuButton.setOnClickListener(v -> {
-            if (!drawerLayout.isDrawerOpen(GravityCompat.END)) {
-                drawerLayout.openDrawer(GravityCompat.END);
-            }
-        });
-    }
-
-    private void setupLoginLogoutButtons() {
-        loginButton.setOnClickListener(v -> {
-            // Navigate to login screen
-            Intent loginIntent = new Intent(MyProfileActivity.this, MainActivity.class);
-            loginIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(loginIntent);
-            finish();
-        });
-
-        logoutButton.setOnClickListener(v -> {
-            performLogout();
-        });
-    }
-
-    private void loadUserData() {
-        // Check if user is logged in with Firebase
-        FirebaseUser currentUser = mAuth.getCurrentUser();
-
-        if (currentUser != null) {
-            // User is logged in with Firebase
-            profileNameTextView.setText(currentUser.getDisplayName() != null ?
-                    currentUser.getDisplayName() : "User");
-            profileEmailTextView.setText(currentUser.getEmail());
-        } else {
-            // Fallback to UserManager
-            String username = UserManager.getInstance().getLoggedInUsername();
-            if (username != null && !username.isEmpty()) {
-                profileNameTextView.setText(username);
-                profileEmailTextView.setText(""); // No email from UserManager
-            } else {
-                profileNameTextView.setText("Guest User");
-                profileEmailTextView.setText("Please login to continue");
-            }
-        }
-
-        // Load stats
-        int totalBugs = BugManager.getInstance().getBugList().size();
-        long completedBugs = BugManager.getInstance().getBugList().stream()
-                .filter(b -> "Completed".equalsIgnoreCase(b.getStatus()))
-                .count();
-
-        bugsReportedStat.setText(String.valueOf(totalBugs));
-        bugsCompletedStat.setText(String.valueOf(completedBugs));
-
-        // Setup RecyclerView for recent activity
-        ArrayList<ActivityItem> activityList = ActivityManager.getInstance().getActivityList();
-        activityRecyclerView.setLayoutManager(new LinearLayoutManager(this));
-
-        ActivityAdapter adapter = new ActivityAdapter(activityList);
-        activityRecyclerView.setAdapter(adapter);
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // --- Load Data and Update UI ---
+        updateUI();
     }
 
     private void updateUI() {
         FirebaseUser currentUser = mAuth.getCurrentUser();
-
         if (currentUser != null) {
             // User is logged in
-            loginButton.setVisibility(View.GONE);
+            loadUserProfile(currentUser);
+            fetchBugStatistics(currentUser);
             logoutButton.setVisibility(View.VISIBLE);
+            loginButton.setVisibility(View.GONE);
         } else {
-            // User is not logged in
-            loginButton.setVisibility(View.VISIBLE);
+            // User is logged out
+            Log.w(TAG, "No user is currently signed in.");
+            userNameText.setText("Guest User");
+            userEmailText.setText("Please log in to see your profile");
+            bugsReportedStat.setText("0");
+            bugsCompletedStat.setText("0");
             logoutButton.setVisibility(View.GONE);
+            loginButton.setVisibility(View.VISIBLE);
         }
     }
 
-    private void performLogout() {
-        // Firebase logout
-        mAuth.signOut();
+    private void setupListeners() {
+        // Handle Menu Button to open the drawer
+        menuButton.setOnClickListener(v -> {
+            if (drawerLayout.isDrawerOpen(GravityCompat.END)) {
+                drawerLayout.closeDrawer(GravityCompat.END);
+            } else {
+                drawerLayout.openDrawer(GravityCompat.END);
+            }
+        });
 
-        // Clear all manager data
-        ProjectManager.getInstance().getProjectList().clear();
-        ActivityManager.getInstance().getActivityList().clear();
-        BugManager.getInstance().getBugList().clear();
-        TeamManager.getInstance().clearData();
-        UserManager.getInstance().clearData();
+        // Handle Logout Button
+        logoutButton.setOnClickListener(v -> {
+            mAuth.signOut();
+            Toast.makeText(MyProfileActivity.this, "Logged Out", Toast.LENGTH_SHORT).show();
+            updateUI(); // Refresh the UI to show the logged-out state
+        });
 
-        Intent logoutIntent = new Intent(this, MainActivity.class);
-        logoutIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-        startActivity(logoutIntent);
-        finish();
-    }
-
-    @Override
-    public boolean onNavigationItemSelected(@NonNull MenuItem item) {
-        int id = item.getItemId();
-
-        // --- FIX: Corrected the navigation logic to avoid finishing the activity unnecessarily ---
-        Intent intent = null;
-        if (id == R.id.nav_dashboard) {
-            intent = new Intent(this, DashboardActivity.class);
-        } else if (id == R.id.nav_projects) {
-            intent = new Intent(this, ProjectsActivity.class);
-        } else if (id == R.id.nav_bugs_reported) {
-            intent = new Intent(this, BugsReportedActivity.class);
-        } else if (id == R.id.nav_join_create_team) {
-            intent = new Intent(this, TeamActivity.class);
-        } else if (id == R.id.nav_profile) {
-            // Already on this screen, do nothing.
-            drawerLayout.closeDrawer(GravityCompat.END);
-            return true;
-        } else if (id == R.id.nav_settings) {
-            intent = new Intent(this, MySettingsActivity.class);
-        } else if (id == R.id.nav_logout) {
-            performLogout();
-            drawerLayout.closeDrawer(GravityCompat.END);
-            return true;
-        }
-
-        if (intent != null) {
+        // Handle Login Button
+        loginButton.setOnClickListener(v -> {
+            Intent intent = new Intent(MyProfileActivity.this, MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(intent);
-            // Only finish if you don't want to return to this screen with the back button
-            // finish();
-        }
+            finish();
+        });
 
-        drawerLayout.closeDrawer(GravityCompat.END);
-        return true;
+        // Handle Navigation Drawer item clicks (optional, but good practice)
+        navigationView.setNavigationItemSelectedListener(item -> {
+            // Handle navigation view item clicks here.
+            // For example:
+            // if (item.getItemId() == R.id.nav_home) { ... }
+            drawerLayout.closeDrawer(GravityCompat.END);
+            return true;
+        });
+    }
+
+    private void loadUserProfile(FirebaseUser currentUser) {
+        String name = currentUser.getDisplayName();
+        String email = currentUser.getEmail();
+
+        userNameText.setText(name != null && !name.isEmpty() ? name : "No Name Provided");
+        userEmailText.setText(email != null ? email : "No Email Provided");
+    }
+
+    private void fetchBugStatistics(FirebaseUser currentUser) {
+        String userId = currentUser.getUid();
+
+        // Query for bugs reported by the current user
+        db.collection("bugs")
+                .whereEqualTo("reporterId", userId)
+                .get()
+                .addOnSuccessListener(queryDocumentSnapshots -> {
+                    int totalBugs = queryDocumentSnapshots.size();
+                    bugsReportedStat.setText(String.valueOf(totalBugs));
+
+                    long completedBugs = queryDocumentSnapshots.getDocuments().stream()
+                            .filter(doc -> "Completed".equalsIgnoreCase(doc.getString("status")))
+                            .count();
+
+                    bugsCompletedStat.setText(String.valueOf(completedBugs));
+                    Log.d(TAG, "Successfully fetched bug stats for user.");
+                })
+                .addOnFailureListener(e -> {
+                    Log.w(TAG, "Error getting bug statistics.", e);
+                    bugsReportedStat.setText("0");
+                    bugsCompletedStat.setText("0");
+                });
     }
 
     @Override
     public void onBackPressed() {
+        // If the drawer is open, close it first
         if (drawerLayout.isDrawerOpen(GravityCompat.END)) {
             drawerLayout.closeDrawer(GravityCompat.END);
         } else {
             super.onBackPressed();
-        }
-    }
-
-    // Add the ActivityAdapter class here
-    private class ActivityAdapter extends RecyclerView.Adapter<ActivityAdapter.ViewHolder> {
-        private ArrayList<ActivityItem> activityList;
-
-        public ActivityAdapter(ArrayList<ActivityItem> activityList) {
-            this.activityList = activityList;
-        }
-
-        @NonNull
-        @Override
-        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            View view = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_activity, parent, false);
-            return new ViewHolder(view);
-        }
-
-        @Override
-        public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-            ActivityItem activity = activityList.get(position);
-
-            // Set the activity description and timestamp
-            holder.activityText.setText(activity.getDescription());
-            holder.activityDate.setText(activity.getTimestamp());
-
-            // Set the profile image
-            if (activity.getImageResId() != 0) {
-                holder.personImage.setImageResource(activity.getImageResId());
-            } else {
-                // Set a default profile image - make sure this drawable exists
-                holder.personImage.setImageResource(R.drawable.ic_default_profile);
-            }
-        }
-
-        @Override
-        public int getItemCount() {
-            return activityList != null ? activityList.size() : 0;
-        }
-
-        public class ViewHolder extends RecyclerView.ViewHolder {
-            TextView activityText, activityDate;
-            ImageView personImage;
-            MaterialCardView personImageCard;
-
-            public ViewHolder(@NonNull View itemView) {
-                super(itemView);
-                activityText = itemView.findViewById(R.id.activity_text);
-                activityDate = itemView.findViewById(R.id.activity_date);
-                personImage = itemView.findViewById(R.id.person_image);
-                personImageCard = itemView.findViewById(R.id.person_image_card);
-            }
         }
     }
 }
