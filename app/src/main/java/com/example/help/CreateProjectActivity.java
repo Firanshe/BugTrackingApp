@@ -1,6 +1,5 @@
 package com.example.help;
 
-import android.content.Intent; // You need to import Intent
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
@@ -15,8 +14,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -33,8 +30,8 @@ public class CreateProjectActivity extends AppCompatActivity {
     private Button cancelButton;
     private Spinner statusSpinner, prioritySpinner;
 
-    // --- Firebase ---
-    private FirebaseFirestore db;
+    // --- FIX 1: Use the ProjectRepository instead of a direct Firestore instance ---
+    private ProjectRepository projectRepository;
     private FirebaseAuth mAuth;
 
     @Override
@@ -42,17 +39,13 @@ public class CreateProjectActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_create_project);
 
-        // --- Initialize Firebase ---
-        db = FirebaseFirestore.getInstance();
+        // --- Initialize Repository and Auth ---
+        projectRepository = new ProjectRepository(); // Initialize the repository
         mAuth = FirebaseAuth.getInstance();
 
-        // --- Find Views ---
+        // --- Find Views, Setup Spinners, and Setup Listeners ---
         findViews();
-
-        // --- Setup Spinners ---
         setupSpinners();
-
-        // --- Setup Listeners ---
         setupListeners();
     }
 
@@ -67,7 +60,7 @@ public class CreateProjectActivity extends AppCompatActivity {
     }
 
     private void setupSpinners() {
-        // Use the new 'create' arrays instead of the 'filter' arrays.
+        // This part is already correct.
         ArrayAdapter<CharSequence> statusAdapter = ArrayAdapter.createFromResource(this,
                 R.array.create_status_array, android.R.layout.simple_spinner_item);
         statusAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -82,12 +75,11 @@ public class CreateProjectActivity extends AppCompatActivity {
     private void setupListeners() {
         backButton.setOnClickListener(v -> finish());
         cancelButton.setOnClickListener(v -> finish());
-
-        // The save button now calls the new Firestore method
-        saveButton.setOnClickListener(v -> saveProjectToFirestore());
+        saveButton.setOnClickListener(v -> saveProject()); // Changed method name for clarity
     }
 
-    private void saveProjectToFirestore() {
+    // --- FIX 2: This method now uses the ProjectRepository ---
+    private void saveProject() {
         // --- 1. Get User Input and Validate ---
         String name = projectNameInput.getText().toString().trim();
         String description = projectDescriptionInput.getText().toString().trim();
@@ -99,47 +91,32 @@ public class CreateProjectActivity extends AppCompatActivity {
             Toast.makeText(this, "You must be logged in to create a project.", Toast.LENGTH_SHORT).show();
             return;
         }
-
         if (TextUtils.isEmpty(name)) {
             projectNameInput.setError("Project name cannot be empty.");
             projectNameInput.requestFocus();
             return;
         }
 
-        // --- 2. Build the Project Document as a Map ---
-        Map<String, Object> projectDocument = new HashMap<>();
-        projectDocument.put("projectName", name);
-        projectDocument.put("description", description);
-        projectDocument.put("status", status);
-        projectDocument.put("priority", priority);
-        projectDocument.put("ownerId", currentUser.getUid());
-        projectDocument.put("createdAt", FieldValue.serverTimestamp());
-
-        // --- 3. Save the Document to the 'projects' Collection ---
-        saveButton.setEnabled(false);
+        // --- 2. Use the Repository's createProject method ---
+        saveButton.setEnabled(false); // Disable button to prevent double clicks
         Toast.makeText(this, "Saving project...", Toast.LENGTH_SHORT).show();
 
-        db.collection("projects")
-                .add(projectDocument)
+        // The repository's createProject method already handles the logic of building the Map
+        projectRepository.createProject(name, description, currentUser.getUid(), status, priority)
                 .addOnSuccessListener(documentReference -> {
-                    Log.d(TAG, "Project saved successfully with ID: " + documentReference.getId());
+                    Log.d(TAG, "Project saved with ID: " + documentReference.getId());
                     Toast.makeText(this, "Project created successfully!", Toast.LENGTH_LONG).show();
 
-                    // --- THIS IS THE FIX ---
-                    // 1. Set a success result that the previous activity can receive.
+                    // Notify the previous activity that a new project was created
                     setResult(RESULT_OK);
-                    // 2. Now, close this activity and go back.
-                    finish();
-                    // --- END OF FIX ---
-
+                    finish(); // Close this screen and go back
                 })
                 .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error saving project to Firestore", e);
-                    Toast.makeText(this, "Error: Could not save project. Check logs.", Toast.LENGTH_LONG).show();
-                    saveButton.setEnabled(true);
+                    Log.e(TAG, "Error saving project", e);
+                    Toast.makeText(this, "Error: Could not save project.", Toast.LENGTH_LONG).show();
+                    saveButton.setEnabled(true); // Re-enable the button on failure
                 });
     }
-
 
     @Override
     public void onBackPressed() {

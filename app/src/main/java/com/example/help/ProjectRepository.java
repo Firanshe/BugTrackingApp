@@ -43,24 +43,28 @@ public class ProjectRepository {
         return projectsCollection.orderBy("createdAt", Query.Direction.DESCENDING).get();
     }
 
+    // NEW, UPDATED VERSION
     /**
      * Creates a new project in Firestore.
      * @param projectName The name of the project.
      * @param description The project's description.
      * @param ownerId The UID of the user who created the project.
+     * @param status The current status (e.g., "Not Started").
+     * @param priority The priority level (e.g., "Medium").
      * @return A Task that resolves with the DocumentReference of the new project.
      */
-    public Task<DocumentReference> createProject(String projectName, String description, String ownerId) {
+    public Task<DocumentReference> createProject(String projectName, String description, String ownerId, String status, String priority) {
         Map<String, Object> project = new HashMap<>();
         project.put("projectName", projectName);
         project.put("description", description);
         project.put("ownerId", ownerId);
-        project.put("status", "Not Started"); // Default status
-        project.put("priority", "Medium");   // Default priority
+        project.put("status", status); // Use the provided status
+        project.put("priority", priority); // Use the provided priority
         project.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
 
         return projectsCollection.add(project);
     }
+
 
     /**
      * Deletes a project from Firestore.
