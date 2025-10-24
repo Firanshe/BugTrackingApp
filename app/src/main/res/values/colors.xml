@@ -16,4 +16,11 @@
     <color name="grey">#AAAAAA</color>
 
     <color name="blue">#2196F3</color>
+
+
+    <!-- ADD THESE NEW COLORS FOR BETTER READABILITY -->
+    <color name="text_primary">#212121</color> <!-- A dark, highly readable grey -->
+    <color name="text_secondary">#757575</color> <!-- A standard secondary grey -->
+    <color name="text_hint">#BDBDBD</color> <!-- For hint text in input fields -->
+    <color name="grey_700">#616161</color>
 </resources>

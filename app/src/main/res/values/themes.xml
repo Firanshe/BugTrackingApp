@@ -28,6 +28,32 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">8dp</item>
         <item name="android:textSize">14sp</item>
+
+
+        <!-- ADD THESE FOUR LINES TO DARKEN YOUR TEXT -->
+        <item name="android:textColor">@color/text_primary</item> <!-- Default text color for all TextViews -->
+        <item name="android:textColorPrimary">@color/text_primary</item> <!-- For titles and primary text -->
+        <item name="android:textColorSecondary">@color/text_secondary</item> <!-- For subtitles and secondary text -->
+        <item name="android:textColorHint">@color/text_hint</item> <!-- For hint text in EditTexts -->
+
     </style>
+
+
+
+    <!-- ADD THIS NEW STYLE FOR YOUR BOTTOM NAVIGATION BAR -->
+    <style name="Widget.App.BottomNavigationView" parent="Widget.MaterialComponents.BottomNavigationView.Colored">
+        <!-- This sets the background color of the bar itself -->
+        <item name="materialThemeOverlay">@style/ThemeOverlay.App.BottomNavigationView</item>
+    </style>
+
+    <style name="ThemeOverlay.App.BottomNavigationView" parent="">
+        <!-- This sets the background color. Use @color/black or your dark custom color -->
+        <item name="colorSurface">@color/black</item>
+        <!-- This sets the color of the selected icon and text -->
+        <item name="colorPrimary">@color/white</item>
+        <!-- This sets the color of the unselected icons and text -->
+        <item name="colorOnSurface">@color/text_secondary</item>
+    </style>
+
 
 </resources>

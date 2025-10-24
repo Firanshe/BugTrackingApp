@@ -11,7 +11,7 @@ import java.util.Map;
 class FirestoreHelper {
 
     private static final String TAG = "FirestoreHelper";
-    private static final FirebaseFirestore db = FirebaseFirestore.getInstance();
+    public static final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
     // Fixed method to save user data properly
     public static void addUser(String email, String displayName) {

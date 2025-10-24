@@ -9,7 +9,6 @@ import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.Toast;
-
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.textfield.TextInputEditText;
@@ -17,7 +16,6 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.UserProfileChangeRequest;
 import com.google.firebase.firestore.FirebaseFirestore;
-
 import java.util.HashMap;
 import java.util.Map;
 
@@ -41,7 +39,10 @@ public class SignUpActivity extends AppCompatActivity {
         setContentView(R.layout.activity_signup);
 
         mAuth = FirebaseAuth.getInstance();
-        db = FirebaseFirestore.getInstance();
+        // --- THIS IS THE FIX ---
+        // Connect to your specific "bugtracking-db" database instance.
+        db = FirebaseFirestore.getInstance("bugtracking-db");
+        // --- END OF FIX ---
 
         // --- Find views using YOUR specific IDs ---
         nameInput = findViewById(R.id.full_name_edit_text);
@@ -130,6 +131,14 @@ public class SignUpActivity extends AppCompatActivity {
         UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
                 .setDisplayName(name)
                 .build();
+
+        // It's good practice to handle the user object being null
+        if (user == null) {
+            signUpButton.setEnabled(true);
+            Toast.makeText(this, "Failed to get user after creation.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         user.updateProfile(profileUpdates);
 
         // --- Create a document in the 'users' collection in Firestore ---

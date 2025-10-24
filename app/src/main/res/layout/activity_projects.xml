@@ -39,7 +39,7 @@
                     android:layout_height="40dp"
                     android:layout_marginStart="16dp"
                     android:contentDescription="App Logo"
-                    android:src="@drawable/ic_launcher_foreground"
+                    android:src="@drawable/ic_bug"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent"
@@ -76,7 +76,10 @@
             android:textColor="@android:color/white"
             app:cornerRadius="16dp"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/header_card_projects" />
+            app:layout_constraintTop_toBottomOf="@id/header_card_projects"
+            android:visibility="gone"
+            tools:visibility="visible" /> <!-- Add gone, keep tools:visible for layout editor -->
+
 
         <!-- Filter Bar Container -->
         <com.google.android.material.card.MaterialCardView

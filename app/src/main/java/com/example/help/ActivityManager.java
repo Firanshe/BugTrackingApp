@@ -1,68 +1,56 @@
 package com.example.help;
 
-import java.io.Serializable;
-import java.util.ArrayList;
+import java.util.Date;
 
-// ActivityItem class (already correctly Serializable)
-class ActivityItem implements Serializable {
-    int imageResId;
-    String description;
-    String timestamp;
+class ActivityItem {
 
-    public ActivityItem(int imageResId, String description, String timestamp) {
-        this.imageResId = imageResId;
+    private String description;
+    private int imageResId;
+    private Date timestamp;
+
+    /**
+     * FIX 1: Add a no-argument constructor.
+     * This is REQUIRED for Firestore to automatically convert documents to objects.
+     * It also allows you to create an empty item and set fields individually.
+     */
+    public ActivityItem() {
+    }
+
+    /**
+     * FIX 2: Keep the constructor with arguments.
+     * This is useful for creating a fully-formed object in one line.
+     */
+    public ActivityItem(String description, int imageResId, Date timestamp) {
         this.description = description;
+        this.imageResId = imageResId;
         this.timestamp = timestamp;
     }
 
-    // GETTER METHODS:
-    public int getImageResId() {
-        return imageResId;
-    }
+    // --- Getters ---
 
     public String getDescription() {
         return description;
     }
 
-    public String getTimestamp() {
+    public int getImageResId() {
+        return imageResId;
+    }
+
+    public Date getTimestamp() {
         return timestamp;
     }
 
-    // SETTER METHODS (optional, but useful):
-    public void setImageResId(int imageResId) {
-        this.imageResId = imageResId;
-    }
+    // --- Setters ---
 
     public void setDescription(String description) {
         this.description = description;
     }
 
-    public void setTimestamp(String timestamp) {
+    public void setImageResId(int imageResId) {
+        this.imageResId = imageResId;
+    }
+
+    public void setTimestamp(Date timestamp) {
         this.timestamp = timestamp;
-    }
-}
-
-// --- THIS IS THE FIX: Make the manager class Serializable ---
-public class ActivityManager implements Serializable {
-    private static ActivityManager instance;
-    private final ArrayList<ActivityItem> activityList;
-
-    private ActivityManager() {
-        activityList = new ArrayList<>();
-    }
-
-    public static synchronized ActivityManager getInstance() {
-        if (instance == null) {
-            instance = new ActivityManager();
-        }
-        return instance;
-    }
-
-    public ArrayList<ActivityItem> getActivityList() {
-        return activityList;
-    }
-
-    public void addActivity(ActivityItem activity) {
-        activityList.add(0, activity);
     }
 }

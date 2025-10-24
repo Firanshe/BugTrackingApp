@@ -4,21 +4,22 @@
     <item
         android:id="@+id/nav_dashboard"
         android:icon="@drawable/ic_dashboard"
-        android:title="Dashboard"/>
+        android:title="Dashboard" />
 
     <item
         android:id="@+id/nav_projects"
         android:icon="@drawable/ic_projects"
-        android:title="Projects"/>
+        android:title="Projects" />
 
     <item
-        android:id="@+id/nav_bugs_reported"
-        android:icon="@drawable/ic_bug"
-        android:title="Bugs"/>
+        android:id="@+id/nav_teams"
+        android:icon="@drawable/ic_group"
+        android:title="Teams" />
 
+    <!-- ADD THIS ITEM FOR SETTINGS -->
     <item
-        android:id="@+id/nav_profile"
-        android:icon="@drawable/ic_profile"
-        android:title="Profile"/>
+        android:id="@+id/nav_settings"
+        android:icon="@drawable/ic_settings"
+        android:title="Settings" />
 
 </menu>

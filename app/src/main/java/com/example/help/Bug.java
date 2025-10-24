@@ -1,28 +1,44 @@
 package com.example.help;
 
+import com.google.firebase.firestore.Exclude;
 import com.google.firebase.firestore.ServerTimestamp;
-import java.util.Date;// This is the data model for a single Bug document in Firestore.
+import java.util.Date;
+
 public class Bug {
 
-    // These field names MUST match the keys you use when creating a bug in Firestore.
-    private String id; // This will store the Firestore document ID
+    @Exclude
+    private String id;
+
     private String title;
     private String description;
     private String projectName;
-    private String projectId; // Important for querying
-    private String priority;
-    private String severity;
     private String status;
-    private String reporterId;
-    private String reporterName;
-    @ServerTimestamp // This annotation tells Firestore to handle the timestamp automatically
+    private String reporter; // This field is not used in your constructor, which is fine
     private Date createdAt;
+    // You are missing the 'priority' field which you are trying to use. Let's add it.
+    private String priority;
 
-    // A public no-argument constructor is REQUIRED for Firestore's automatic data mapping.
+
+    // --- CONSTRUCTORS ---
+
+    // FIX 1: A true, empty constructor for Firebase. This is essential.
     public Bug() {
+        // Public no-argument constructor is required by Firestore.
     }
 
-    // --- Getters and Setters for every field ---
+    // FIX 2: A full constructor that INITIALIZES the class fields.
+    // The arguments here now match what you use in ProjectDetailsActivity.
+    public Bug(String title, String description, String priority, String projectName, String status) {
+        this.title = title;
+        this.description = description;
+        this.priority = priority; // Don't forget to assign priority
+        this.projectName = projectName;
+        this.status = status;
+    }
+
+
+    // --- GETTERS AND SETTERS ---
+    // (Your existing getters and setters are mostly fine, just adding one for priority)
 
     public String getId() {
         return id;
@@ -56,30 +72,6 @@ public class Bug {
         this.projectName = projectName;
     }
 
-    public String getProjectId() {
-        return projectId;
-    }
-
-    public void setProjectId(String projectId) {
-        this.projectId = projectId;
-    }
-
-    public String getPriority() {
-        return priority;
-    }
-
-    public void setPriority(String priority) {
-        this.priority = priority;
-    }
-
-    public String getSeverity() {
-        return severity;
-    }
-
-    public void setSeverity(String severity) {
-        this.severity = severity;
-    }
-
     public String getStatus() {
         return status;
     }
@@ -88,27 +80,29 @@ public class Bug {
         this.status = status;
     }
 
-    public String getReporterId() {
-        return reporterId;
+    public String getReporter() {
+        return reporter;
     }
 
-    public void setReporterId(String reporterId) {
-        this.reporterId = reporterId;
+    public void setReporter(String reporter) {
+        this.reporter = reporter;
     }
 
-    public String getReporterName() {
-        return reporterName;
-    }
-
-    public void setReporterName(String reporterName) {
-        this.reporterName = reporterName;
-    }
-
+    @ServerTimestamp
     public Date getCreatedAt() {
         return createdAt;
     }
 
     public void setCreatedAt(Date createdAt) {
         this.createdAt = createdAt;
+    }
+
+    // Add getter and setter for the priority field
+    public String getPriority() {
+        return priority;
+    }
+
+    public void setPriority(String priority) {
+        this.priority = priority;
     }
 }

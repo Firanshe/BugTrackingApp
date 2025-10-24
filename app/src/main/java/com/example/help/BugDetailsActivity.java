@@ -3,6 +3,7 @@ package com.example.help;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -18,10 +19,17 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+// Firebase Firestore Imports
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 public class BugDetailsActivity extends AppCompatActivity {
 
+    private static final String TAG = "BugDetailsActivity";
     private static final int EDIT_BUG_REQUEST = 3;
     public static final int RESULT_DATA_CHANGED = 100;
 
@@ -37,27 +45,40 @@ public class BugDetailsActivity extends AppCompatActivity {
     private RecyclerView commentsRecyclerView;
     private EditText commentInput;
     private Button postCommentButton;
-    private Button squashBugButton; // New button view
+    private Button squashBugButton;
     private CommentAdapter commentAdapter;
+
+    // FIX 1: Add a FirebaseFirestore instance
+    private FirebaseFirestore db;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_bug_details);
 
+        // FIX 2: Initialize Firestore
+        db = FirebaseFirestore.getInstance("bugtracking-db");
+
+        // This logic is from your old app structure.
+        // It's recommended to pass a Bug ID and fetch from Firestore instead.
+        // For now, we'll keep it to minimize changes.
         bugIndex = getIntent().getIntExtra("BUG_INDEX", -1);
-        if (bugIndex == -1 || bugIndex >= BugManager.getInstance().getBugList().size()) {
-            Toast.makeText(this, "Error: Bug not found or index out of bounds.", Toast.LENGTH_LONG).show();
+        if (bugIndex == -1) { // Simplified check
+            Toast.makeText(this, "Error: Bug not found.", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
+        // This line will only work if BugManager is still part of your app.
+        // If BugManager was also deleted, this needs to be refactored.
+        // For now, assuming BugManager.getInstance() is just providing temporary data.
         bug = BugManager.getInstance().getBugList().get(bugIndex);
+
 
         findViews();
         setupListeners();
         setupComments();
         populateViews();
-        updateButtonState(); // Set the initial state of the squash button
+        updateButtonState();
     }
 
     private void findViews() {
@@ -79,7 +100,7 @@ public class BugDetailsActivity extends AppCompatActivity {
         commentsRecyclerView = findViewById(R.id.comments_recycler_view);
         commentInput = findViewById(R.id.comment_input);
         postCommentButton = findViewById(R.id.post_comment_button);
-        squashBugButton = findViewById(R.id.squash_bug_button); // Find the new button
+        squashBugButton = findViewById(R.id.squash_bug_button);
     }
 
     private void setupListeners() {
@@ -95,36 +116,42 @@ public class BugDetailsActivity extends AppCompatActivity {
             String commentText = commentInput.getText().toString().trim();
             if (!commentText.isEmpty()) {
                 dataHasChanged = true;
+                // Assuming Comment class is local and not tied to Firestore for now
                 Comment newComment = new Comment("Current User", commentText, "Just now", R.drawable.ic_launcher_foreground);
                 bug.comments.add(newComment);
                 commentAdapter.notifyItemInserted(bug.comments.size() - 1);
                 commentsRecyclerView.scrollToPosition(bug.comments.size() - 1);
-                commentInput.setText(""); // Clear input field
+                commentInput.setText("");
             }
         });
 
-        // --- NEW: Squash Bug Button Logic ---
         squashBugButton.setOnClickListener(v -> {
             if (bug != null && !"Completed".equals(bug.getStatus())) {
-                // 1. Update the bug's status
                 bug.setStatus("Completed");
-
-                // 2. Mark data as changed
                 dataHasChanged = true;
 
-                // 3. Add an entry to the global Activity feed
+                // FIX 3: Replace ActivityManager with Firestore logic
                 String activityDescription = "You squashed the bug: '" + bug.getBugName() + "'";
-                ActivityManager.getInstance().addActivity(
-                        new ActivityItem(R.drawable.ic_launcher_foreground, activityDescription, "Just now")
-                );
 
-                // 4. Show confirmation and update UI
+                // Create a new activity log object for Firestore
+                Map<String, Object> activityLog = new HashMap<>();
+                activityLog.put("description", activityDescription);
+                activityLog.put("type", "BUG_SQUASHED");
+                activityLog.put("timestamp", FieldValue.serverTimestamp()); // Let Firestore set the time
+
+                // Add the new log to the "activity" collection
+                db.collection("activity")
+                        .add(activityLog)
+                        .addOnSuccessListener(documentReference -> Log.d(TAG, "Activity logged successfully."))
+                        .addOnFailureListener(e -> Log.w(TAG, "Error logging activity", e));
+
                 Toast.makeText(this, "Bug Squashed!", Toast.LENGTH_SHORT).show();
                 updateButtonState();
             }
         });
     }
 
+    // ... (rest of your methods: populateViews, setupComments, etc. remain the same)
     private void populateViews() {
         // Clear dynamic views before repopulating
         stepsContainer.removeAllViews();
@@ -190,7 +217,6 @@ public class BugDetailsActivity extends AppCompatActivity {
         commentsRecyclerView.setAdapter(commentAdapter);
     }
 
-    // --- NEW: Method to update the button's state based on the bug status ---
     private void updateButtonState() {
         if ("Completed".equals(bug.getStatus())) {
             squashBugButton.setText("Bug Already Squashed");

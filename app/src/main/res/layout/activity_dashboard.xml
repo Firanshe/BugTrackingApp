@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FIX: Added a space between the xmlns attributes -->
 <androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -8,21 +9,19 @@
     tools:context=".DashboardActivity"
     tools:openDrawer="end">
 
-    <!-- 1. The Main Content of the Screen -->
+    <!-- 1. The Main Content of the Screen (Your Dashboard) -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@android:color/white">
 
-        <!-- Header Container (for bottom-only shadow) -->
+        <!-- Header Container -->
         <FrameLayout
             android:id="@+id/header_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipChildren="false"
             android:clipToPadding="false"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
             <com.google.android.material.card.MaterialCardView
@@ -41,19 +40,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="?attr/actionBarSize">
 
-                    <!-- Your Logo -->
                     <ImageView
                         android:id="@+id/toolbar_logo"
                         android:layout_width="40dp"
                         android:layout_height="40dp"
                         android:layout_marginStart="16dp"
                         android:contentDescription="App Logo"
-                        android:src="@drawable/ic_launcher_foreground"
+                        android:src="@drawable/ic_bug"
                         app:layout_constraintBottom_toBottomOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toTopOf="parent" />
 
-                    <!-- Your Title -->
                     <TextView
                         android:id="@+id/toolbar_title"
                         android:layout_width="wrap_content"
@@ -67,20 +64,18 @@
                         app:layout_constraintStart_toEndOf="@id/toolbar_logo"
                         app:layout_constraintTop_toTopOf="parent" />
 
-                    <!-- Welcome Text -->
                     <TextView
                         android:id="@+id/welcome_text"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginTop="4dp"
-                        android:text="Welcome, User"
-                        android:textColor="@android:color/darker_gray"
+                        android:layout_marginStart="8dp"
+                        android:textColor="@color/grey_700"
                         android:textSize="14sp"
-                        app:layout_constraintStart_toStartOf="@id/toolbar_logo"
-                        app:layout_constraintTop_toBottomOf="@id/toolbar_title" />
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintStart_toEndOf="@id/toolbar_title"
+                        app:layout_constraintTop_toTopOf="parent"
+                        tools:text="Welcome, User" />
 
-                    <!-- Menu Button (This will open the drawer) -->
                     <ImageButton
                         android:id="@+id/menu_button"
                         android:layout_width="wrap_content"
@@ -96,25 +91,10 @@
                         app:tint="@android:color/black" />
 
                 </androidx.constraintlayout.widget.ConstraintLayout>
-
             </com.google.android.material.card.MaterialCardView>
         </FrameLayout>
 
-        <!-- Bottom Navigation View -->
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottom_navigation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@android:color/white"
-            app:itemIconTint="@color/nav_item_color"
-            app:itemTextColor="@color/nav_item_color"
-            app:labelVisibilityMode="labeled"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:menu="@menu/bottom_nav_menu" />
-
-        <!-- Main Screen Content (Nested in a ScrollView) -->
+        <!-- Main Screen Scrollable Content -->
         <androidx.core.widget.NestedScrollView
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -135,7 +115,7 @@
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:cardBackgroundColor="#FFFFFF"
+                    app:cardBackgroundColor="#F5F5F5"
                     app:cardCornerRadius="16dp"
                     app:cardElevation="0dp">
 
@@ -151,7 +131,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Bugs Reported This Week"
-                            android:textColor="@android:color/black"
+                            android:textColor="@color/grey_700"
                             android:textSize="16sp" />
 
                         <TextView
@@ -171,7 +151,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    app:cardBackgroundColor="#FFFFFF"
+                    app:cardBackgroundColor="#F5F5F5"
                     app:cardCornerRadius="16dp"
                     app:cardElevation="0dp">
 
@@ -187,7 +167,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Open Bugs"
-                            android:textColor="@android:color/black"
+                            android:textColor="@color/grey_700"
                             android:textSize="16sp" />
 
                         <TextView
@@ -207,7 +187,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    app:cardBackgroundColor="#FFFFFF"
+                    app:cardBackgroundColor="#F5F5F5"
                     app:cardCornerRadius="16dp"
                     app:cardElevation="0dp">
 
@@ -223,7 +203,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Bugs Squashed"
-                            android:textColor="@android:color/black"
+                            android:textColor="@color/grey_700"
                             android:textSize="16sp" />
 
                         <TextView
@@ -295,56 +275,27 @@
                     tools:itemCount="3"
                     tools:listitem="@layout/item_activity" />
 
-                <!-- "No Activity" placeholder view -->
-                <LinearLayout
-                    android:id="@+id/no_activity_view"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="48dp"
-                    android:gravity="center"
-                    android:orientation="vertical"
-                    android:visibility="gone"
-                    tools:visibility="visible">
-
-                    <ImageView
-                        android:layout_width="80dp"
-                        android:layout_height="80dp"
-                        android:contentDescription="No activity logo"
-                        android:src="@drawable/ic_launcher_foreground"
-                        app:tint="#CCCCCC" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="No activity found"
-                        android:textColor="@android:color/black"
-                        android:textSize="18sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Get started by joining a team"
-                        android:textColor="@android:color/darker_gray"
-                        android:textSize="14sp" />
-
-                </LinearLayout>
-
             </LinearLayout>
 
         </androidx.core.widget.NestedScrollView>
 
+        <!-- Bottom Navigation View -->
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottom_navigation"
+            style="@style/Widget.App.BottomNavigationView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:menu="@menu/bottom_nav_menu" />
+
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- 2. The Navigation Drawer Itself -->
+    <!-- The Navigation Drawer Itself (The slide-out menu) -->
     <com.google.android.material.navigation.NavigationView
         android:id="@+id/navigation_view"
         android:layout_width="280dp"
         android:layout_height="match_parent"
         android:layout_gravity="end"
-        android:background="#FFF0F5"
         app:headerLayout="@layout/nav_header"
         app:menu="@menu/nav_menu" />
 

@@ -1,6 +1,11 @@
 package com.example.help;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -9,11 +14,14 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.textfield.TextInputEditText;
@@ -21,24 +29,36 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public class CreateBugActivity extends AppCompatActivity {
 
     private static final String TAG = "CreateBugActivity";
 
+    // --- UI Elements ---
     private TextInputEditText bugTitleInput, bugDescriptionInput, bugExpectedInput, bugActualInput, bugLogsInput;
     private Spinner projectSpinner, prioritySpinner, severitySpinner;
-    private Button saveBugButton, addStepButton, uploadScreenshotButton, cancelBugButton;
     private LinearLayout stepsContainer;
-    private TextView deviceInfoText, toolbarTitle;
+    private Button addStepButton, saveBugButton, cancelButton, uploadScreenshotButton;
+    private TextView deviceInfoText;
+    private ImageView screenshotPreview;
+    private ImageButton backButton;
 
+    // --- Firebase & Data ---
     private FirebaseFirestore db;
+    private FirebaseStorage storage;
     private FirebaseAuth mAuth;
+    private Uri imageUri = null;
+    private ActivityResultLauncher<Intent> imagePickerLauncher;
+    private ArrayList<String> projectIds = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,60 +66,130 @@ public class CreateBugActivity extends AppCompatActivity {
         setContentView(R.layout.activity_create_bug);
 
         db = FirebaseFirestore.getInstance();
+        storage = FirebaseStorage.getInstance();
         mAuth = FirebaseAuth.getInstance();
 
         findViews();
         setupListeners();
         setupSpinners();
-        toolbarTitle.setText("Report New Bug");
+        populateInitialData();
+        setupImagePicker();
     }
 
     private void findViews() {
+        backButton = findViewById(R.id.back_button_create_bug);
         bugTitleInput = findViewById(R.id.bug_title_input);
         projectSpinner = findViewById(R.id.bug_project_spinner);
         prioritySpinner = findViewById(R.id.bug_priority_spinner);
         severitySpinner = findViewById(R.id.bug_severity_spinner);
-        saveBugButton = findViewById(R.id.save_bug_button);
-        stepsContainer = findViewById(R.id.steps_container);
-        cancelBugButton = findViewById(R.id.cancel_bug_button);
         bugDescriptionInput = findViewById(R.id.bug_description_input);
-        toolbarTitle = findViewById(R.id.toolbar_title_create_bug);
+        stepsContainer = findViewById(R.id.steps_container);
+        addStepButton = findViewById(R.id.add_step_button);
+        bugExpectedInput = findViewById(R.id.bug_expected_input);
+        bugActualInput = findViewById(R.id.bug_actual_input);
+        deviceInfoText = findViewById(R.id.device_info_text);
+        bugLogsInput = findViewById(R.id.bug_logs_input);
+        saveBugButton = findViewById(R.id.save_bug_button);
+        cancelButton = findViewById(R.id.cancel_bug_button);
+        uploadScreenshotButton = findViewById(R.id.upload_screenshot_button);
+        screenshotPreview = findViewById(R.id.screenshot_preview);
     }
 
     private void setupListeners() {
-        ImageButton backButton = findViewById(R.id.back_button_create_bug);
         backButton.setOnClickListener(v -> finish());
-        cancelBugButton.setOnClickListener(v -> finish());
-
-        // This is the most important change: the save button now calls a new Firestore method.
-        saveBugButton.setOnClickListener(v -> saveBugToFirestore());
+        cancelButton.setOnClickListener(v -> finish());
+        addStepButton.setOnClickListener(v -> addStepField());
+        uploadScreenshotButton.setOnClickListener(v -> openImagePicker());
+        saveBugButton.setOnClickListener(v -> validateAndSaveBug());
     }
 
     private void setupSpinners() {
-        // You should fetch these from Firestore in the future
-        ArrayAdapter<String> projectsAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, new String[]{"Select Project", "Mobile App V2", "Website Redesign"});
-        projectsAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        projectSpinner.setAdapter(projectsAdapter);
-
-        ArrayAdapter<CharSequence> priorityAdapter = ArrayAdapter.createFromResource(this, R.array.create_priority_array, android.R.layout.simple_spinner_item);
+        ArrayAdapter<CharSequence> priorityAdapter = ArrayAdapter.createFromResource(this,
+                R.array.priority_levels, android.R.layout.simple_spinner_item);
         priorityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         prioritySpinner.setAdapter(priorityAdapter);
+        prioritySpinner.setSelection(1); // Default to Medium
 
-        ArrayAdapter<CharSequence> severityAdapter = ArrayAdapter.createFromResource(this, R.array.filter_severity_array, android.R.layout.simple_spinner_item);
+        ArrayAdapter<CharSequence> severityAdapter = ArrayAdapter.createFromResource(this,
+                R.array.severity_levels, android.R.layout.simple_spinner_item);
         severityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         severitySpinner.setAdapter(severityAdapter);
+        severitySpinner.setSelection(1); // Default to Medium
     }
 
-    private void saveBugToFirestore() {
-        FirebaseUser currentUser = mAuth.getCurrentUser();
-        String title = bugTitleInput.getText().toString().trim();
+    private void populateInitialData() {
+        String deviceInfo = "OS: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n"
+                + "Model: " + Build.MANUFACTURER + " " + Build.MODEL;
+        deviceInfoText.setText(deviceInfo);
 
-        if (currentUser == null) {
-            Toast.makeText(this, "You must be logged in to report a bug.", Toast.LENGTH_SHORT).show();
-            return;
+        addStepField(); // Add one initial, empty step
+
+        // Populate Projects Spinner from Firestore
+        List<String> projectNames = new ArrayList<>();
+        projectNames.add("Select Project"); // Hint for the user
+        ArrayAdapter<String> projectAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, projectNames);
+        projectAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        projectSpinner.setAdapter(projectAdapter);
+
+        db.collection("projects").get().addOnSuccessListener(queryDocumentSnapshots -> {
+            projectIds.clear();
+            for (QueryDocumentSnapshot document : queryDocumentSnapshots) {
+                String name = document.getString("name");
+                if (name != null) {
+                    projectNames.add(name);
+                    projectIds.add(document.getId());
+                }
+            }
+            projectAdapter.notifyDataSetChanged();
+        }).addOnFailureListener(e -> Toast.makeText(this, "Failed to load projects.", Toast.LENGTH_SHORT).show());
+    }
+
+    private void addStepField() {
+        LayoutInflater inflater = LayoutInflater.from(this);
+        View stepView = inflater.inflate(R.layout.item_step_input, stepsContainer, false);
+
+        ImageButton removeStepButton = stepView.findViewById(R.id.remove_step_button);
+        removeStepButton.setOnClickListener(v -> {
+            if (stepsContainer.getChildCount() > 1) {
+                stepsContainer.removeView(stepView);
+                updateStepNumbers(); // Re-number after removing
+            } else {
+                Toast.makeText(this, "You must have at least one step.", Toast.LENGTH_SHORT).show();
+            }
+        });
+        stepsContainer.addView(stepView);
+        updateStepNumbers(); // Number the new step
+    }
+
+    private void updateStepNumbers() {
+        for (int i = 0; i < stepsContainer.getChildCount(); i++) {
+            View view = stepsContainer.getChildAt(i);
+            TextView numberTextView = view.findViewById(R.id.step_number_text);
+            String stepNum = (i + 1) + ".";
+            numberTextView.setText(stepNum);
         }
-        if (TextUtils.isEmpty(title)) {
-            bugTitleInput.setError("Bug title cannot be empty.");
+    }
+
+    private void setupImagePicker() {
+        imagePickerLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                        imageUri = result.getData().getData();
+                        screenshotPreview.setImageURI(imageUri);
+                        screenshotPreview.setVisibility(View.VISIBLE);
+                    }
+                });
+    }
+
+    private void openImagePicker() {
+        Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+        imagePickerLauncher.launch(intent);
+    }
+
+    private void validateAndSaveBug() {
+        if (bugTitleInput.getText().toString().trim().isEmpty()) {
+            bugTitleInput.setError("Title cannot be empty.");
             bugTitleInput.requestFocus();
             return;
         }
@@ -107,32 +197,80 @@ public class CreateBugActivity extends AppCompatActivity {
             Toast.makeText(this, "Please select a project.", Toast.LENGTH_SHORT).show();
             return;
         }
-
-        Map<String, Object> bugDocument = new HashMap<>();
-        bugDocument.put("title", title);
-        bugDocument.put("description", bugDescriptionInput.getText().toString().trim());
-        bugDocument.put("projectName", projectSpinner.getSelectedItem().toString());
-        bugDocument.put("priority", prioritySpinner.getSelectedItem().toString());
-        bugDocument.put("severity", severitySpinner.getSelectedItem().toString());
-        bugDocument.put("status", "New");
-        bugDocument.put("reporterId", currentUser.getUid());
-        bugDocument.put("reporterName", currentUser.getDisplayName());
-        bugDocument.put("createdAt", FieldValue.serverTimestamp());
-
         saveBugButton.setEnabled(false);
-        Toast.makeText(this, "Saving bug...", Toast.LENGTH_SHORT).show();
+        saveBugButton.setText("Saving...");
+        if (imageUri != null) {
+            uploadImageAndSaveBug();
+        } else {
+            saveBugData(null);
+        }
+    }
 
-        db.collection("bugs")
-                .add(bugDocument)
+    private void uploadImageAndSaveBug() {
+        String filename = "bug_screenshots/" + UUID.randomUUID().toString();
+        StorageReference screenshotRef = storage.getReference().child(filename);
+
+        screenshotRef.putFile(imageUri)
+                .addOnSuccessListener(taskSnapshot -> screenshotRef.getDownloadUrl()
+                        .addOnSuccessListener(uri -> saveBugData(uri.toString())))
+                .addOnFailureListener(e -> {
+                    Toast.makeText(this, "Error: Screenshot upload failed.", Toast.LENGTH_LONG).show();
+                    saveBugButton.setEnabled(true);
+                    saveBugButton.setText("Report Bug");
+                });
+    }
+
+    private void saveBugData(String imageUrl) {
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser == null) {
+            Toast.makeText(this, "You must be logged in to report a bug.", Toast.LENGTH_SHORT).show();
+            saveBugButton.setEnabled(true);
+            saveBugButton.setText("Report Bug");
+            return;
+        }
+
+        List<String> steps = new ArrayList<>();
+        for (int i = 0; i < stepsContainer.getChildCount(); i++) {
+            View stepView = stepsContainer.getChildAt(i);
+            EditText stepEditText = stepView.findViewById(R.id.step_description_input);
+            String stepText = stepEditText.getText().toString().trim();
+            if (!stepText.isEmpty()) {
+                steps.add(stepText);
+            }
+        }
+
+        int selectedProjectPosition = projectSpinner.getSelectedItemPosition();
+        String selectedProjectId = projectIds.get(selectedProjectPosition - 1);
+
+        Map<String, Object> bug = new HashMap<>();
+        bug.put("title", bugTitleInput.getText().toString().trim());
+        bug.put("projectId", selectedProjectId);
+        bug.put("projectName", projectSpinner.getSelectedItem().toString());
+        bug.put("priority", prioritySpinner.getSelectedItem().toString());
+        bug.put("severity", severitySpinner.getSelectedItem().toString());
+        bug.put("description", bugDescriptionInput.getText().toString().trim());
+        bug.put("stepsToReproduce", steps);
+        bug.put("expectedBehavior", bugExpectedInput.getText().toString().trim());
+        bug.put("actualBehavior", bugActualInput.getText().toString().trim());
+        bug.put("deviceInfo", deviceInfoText.getText().toString());
+        bug.put("crashLog", bugLogsInput.getText().toString().trim());
+        bug.put("reporterId", currentUser.getUid());
+        bug.put("status", "Open");
+        bug.put("createdAt", FieldValue.serverTimestamp());
+        if (imageUrl != null) {
+            bug.put("screenshotUrl", imageUrl);
+        }
+
+        db.collection("bugs").add(bug)
                 .addOnSuccessListener(documentReference -> {
-                    Log.d(TAG, "Bug saved successfully with ID: " + documentReference.getId());
                     Toast.makeText(this, "Bug reported successfully!", Toast.LENGTH_LONG).show();
+                    setResult(Activity.RESULT_OK);
                     finish();
                 })
                 .addOnFailureListener(e -> {
-                    Log.e(TAG, "Error saving bug to Firestore", e);
-                    Toast.makeText(this, "Error: Could not save bug. Check logs.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, "Error: Failed to save bug.", Toast.LENGTH_LONG).show();
                     saveBugButton.setEnabled(true);
+                    saveBugButton.setText("Report Bug");
                 });
     }
 }

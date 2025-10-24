@@ -14,8 +14,6 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
-
-        // Add this to fix potential multidex issues
         multiDexEnabled = true
     }
 
@@ -28,26 +26,33 @@ android {
             )
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
+
     kotlinOptions {
         jvmTarget = "1.8"
     }
 
-    // Add this to fix packaging issues
     packagingOptions {
         resources.excludes.add("META-INF/*")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 }
 
 dependencies {
     // Core Android dependencies
+    // FIX 1: Explicitly set core-ktx to a version compatible with SDK 34
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation(libs.media3.common)
 
     // Testing dependencies
     testImplementation("junit:junit:4.13.2")
@@ -65,14 +70,16 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
 
-    // Optional: If you need Firebase Storage
-    // implementation("com.google.firebase:firebase-storage")
-
     // Preferences
     implementation("androidx.preference:preference-ktx:1.2.1")
 
-    // Credential dependencies
-    implementation(libs.credentials)
-    implementation(libs.credentials.play.services.auth)
-    implementation(libs.googleid)
+    // FIX 2: Downgrade credentials libraries to versions compatible with SDK 34
+    // The 'libs' references have been replaced with the direct dependency strings.
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.0")
+    implementation("com.google.firebase:firebase-storage")
+    implementation("com.github.bumptech.glide:glide:4.16.0")
+
+
 }

@@ -16,4 +16,13 @@
         <item>High</item>
         <item>Urgent</item>
     </string-array>
+
+    <string-array name="status_array">
+        <item>All Status</item>
+        <item>Open</item>
+        <item>In Progress</item>
+        <item>Resolved</item>
+        <item>Closed</item>
+        <item>Reopened</item>
+    </string-array>
 </resources>

@@ -17,6 +17,23 @@
         <item>High</item>
         <item>Medium</item>
         <item>Low</item>
+    </string-array> <!-- FIX: Closed this array properly -->
+
+    <!-- FIX: Moved this array to be a direct child of <resources> -->
+    <string-array name="priority_array">
+        <item>Low</item>
+        <item>Medium</item>
+        <item>High</item>
+        <item>Critical</item>
+    </string-array>
+
+    <!-- FIX: Moved this array to be a direct child of <resources> -->
+    <string-array name="severity_array">
+        <item>Trivial</item>
+        <item>Minor</item>
+        <item>Major</item>
+        <item>Critical</item>
+        <item>Blocker</item>
     </string-array>
 
     <string-array name="filter_severity_array">
@@ -26,6 +43,7 @@
         <item>Minor</item>
         <item>Trivial</item>
     </string-array>
+
     <!-- Reply Preference -->
     <string-array name="reply_entries">
         <item>Reply</item>
@@ -35,5 +53,18 @@
     <string-array name="reply_values">
         <item>reply</item>
         <item>reply_all</item>
+    </string-array>
+
+    <string-array name="priority_levels">
+        <item>Low</item>
+        <item>Medium</item>
+        <item>High</item>
+    </string-array>
+
+    <string-array name="severity_levels">
+        <item>Low</item>
+        <item>Medium</item>
+        <item>High</item>
+        <item>Critical</item>
     </string-array>
 </resources>

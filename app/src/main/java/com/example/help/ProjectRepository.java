@@ -3,27 +3,52 @@ package com.example.help;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QuerySnapshot;
-import com.google.firebase.firestore.WriteBatch;
-
 import java.util.HashMap;
 import java.util.Map;
-import java.util.List;
 
 /**
  * A repository class that handles all database operations for the 'projects' collection.
- * This class does NOT store any data itself. It only interacts with Firestore.
- * This replaces the need for the old ProjectManager singleton.
+ * This class abstracts the data source from the rest of the app.
  */
 public class ProjectRepository {
 
+    // This variable holds the reference to your "projects" collection in Firestore.
     private final CollectionReference projectsCollection;
 
     public ProjectRepository() {
-        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        // --- FIX 1: Connect to your custom-named database ---
+        // Your old code was connecting to the default database. This line connects to the correct one.
+        FirebaseFirestore db = FirebaseFirestore.getInstance("bugtracking-db");
         this.projectsCollection = db.collection("projects");
+    }
+
+    /**
+     * Creates a new project in Firestore. This method is called by CreateProjectActivity.
+     *
+     * @param projectName  The name of the project.
+     * @param description  The project's description.
+     * @param createdByUid The UID of the user who created the project.
+     * @param status       The current status (e.g., "Active").
+     * @param priority     The priority level (e.g., "Medium").
+     * @return A Task that resolves with the DocumentReference of the new project.
+     */
+    public Task<DocumentReference> createProject(String projectName, String description, String createdByUid, String status, String priority) {
+        Map<String, Object> projectData = new HashMap<>();
+
+        // --- FIX 2: Using consistent field names from our database plan ---
+        projectData.put("projectName", projectName);
+        projectData.put("projectDescription", description); // Aligned field name
+        projectData.put("status", status);
+        projectData.put("priority", priority);
+        projectData.put("createdBy", createdByUid); // Changed from 'ownerId' for consistency
+        projectData.put("createdAt", FieldValue.serverTimestamp());
+        projectData.put("bugCount", 0); // Initialize bug count to zero for new projects
+
+        return projectsCollection.add(projectData);
     }
 
     /**
@@ -42,29 +67,6 @@ public class ProjectRepository {
     public Task<QuerySnapshot> getAllProjects() {
         return projectsCollection.orderBy("createdAt", Query.Direction.DESCENDING).get();
     }
-
-    // NEW, UPDATED VERSION
-    /**
-     * Creates a new project in Firestore.
-     * @param projectName The name of the project.
-     * @param description The project's description.
-     * @param ownerId The UID of the user who created the project.
-     * @param status The current status (e.g., "Not Started").
-     * @param priority The priority level (e.g., "Medium").
-     * @return A Task that resolves with the DocumentReference of the new project.
-     */
-    public Task<DocumentReference> createProject(String projectName, String description, String ownerId, String status, String priority) {
-        Map<String, Object> project = new HashMap<>();
-        project.put("projectName", projectName);
-        project.put("description", description);
-        project.put("ownerId", ownerId);
-        project.put("status", status); // Use the provided status
-        project.put("priority", priority); // Use the provided priority
-        project.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
-
-        return projectsCollection.add(project);
-    }
-
 
     /**
      * Deletes a project from Firestore.
@@ -87,11 +89,12 @@ public class ProjectRepository {
 
     /**
      * Fetches projects assigned to a specific team.
-     * This assumes a 'teamId' field exists in your project documents.
+     * This assumes a 'teamAccessIds' array field exists in your project documents.
      * @param teamId The ID of the team.
      * @return A Task containing the result of the query.
      */
     public Task<QuerySnapshot> getProjectsForTeam(String teamId) {
-        return projectsCollection.whereEqualTo("teamId", teamId).get();
+        // This query looks for a teamId within an array field named "teamAccessIds".
+        return projectsCollection.whereArrayContains("teamAccessIds", teamId).get();
     }
 }
