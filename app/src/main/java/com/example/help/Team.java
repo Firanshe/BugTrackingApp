@@ -1,72 +1,43 @@
+// Team.java - CORRECTED
 package com.example.help;
 
 import com.google.firebase.firestore.ServerTimestamp;
-import java.util.List;
+import java.util.Map; // Use Map instead of List
 import java.util.Date;
 
-/**
- * Unified model class for a Team. This class is used for Firestore serialization.
- */
 public class Team {
 
-    // --- Fields that will be stored in Firestore ---
-    private String teamId; // The document ID, which we will set manually after fetching
-    private String teamName;
-    private String createdBy; // UID of the user who created the team
-    private String joinCode; // The sharable code to join the team
-    private List<String> memberUids; // A list of UIDs for all members
-    private @ServerTimestamp Date createdAt; // Firestore will automatically set this
+    private String teamId;private String teamName;
+    private String managerId; // Clearer than 'createdBy'
+    private String joinCode;
 
-    // --- Required no-argument constructor for Firestore ---
+    // --- FIX: Change from List<String> to a Map<String, String> ---
+    // This allows storing roles, like "Manager" or "Member".
+    // Key: User UID, Value: Role (e.g., "Manager")
+    private Map<String, String> members;
+
+    private @ServerTimestamp Date createdAt;
+
     public Team() {}
 
     // --- Getters and Setters for all fields ---
 
-    public String getTeamId() {
-        return teamId;
-    }
+    public String getTeamId() { return teamId; }
+    public void setTeamId(String teamId) { this.teamId = teamId; }
 
-    public void setTeamId(String teamId) {
-        this.teamId = teamId;
-    }
+    public String getTeamName() { return teamName; }
+    public void setTeamName(String teamName) { this.teamName = teamName; }
 
-    public String getTeamName() {
-        return teamName;
-    }
+    public String getManagerId() { return managerId; }
+    public void setManagerId(String managerId) { this.managerId = managerId; }
 
-    public void setTeamName(String teamName) {
-        this.teamName = teamName;
-    }
+    public String getJoinCode() { return joinCode; }
+    public void setJoinCode(String joinCode) { this.joinCode = joinCode; }
 
-    public String getCreatedBy() {
-        return createdBy;
-    }
+    // --- FIX: Update getter and setter for the members map ---
+    public Map<String, String> getMembers() { return members; }
+    public void setMembers(Map<String, String> members) { this.members = members; }
 
-    public void setCreatedBy(String createdBy) {
-        this.createdBy = createdBy;
-    }
-
-    public String getJoinCode() {
-        return joinCode;
-    }
-
-    public void setJoinCode(String joinCode) {
-        this.joinCode = joinCode;
-    }
-
-    public List<String> getMemberUids() {
-        return memberUids;
-    }
-
-    public void setMemberUids(List<String> memberUids) {
-        this.memberUids = memberUids;
-    }
-
-    public Date getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Date createdAt) {
-        this.createdAt = createdAt;
-    }
+    public Date getCreatedAt() { return createdAt; }
+    public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
 }

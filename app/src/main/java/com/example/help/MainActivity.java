@@ -15,6 +15,11 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.SetOptions;
+
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -26,28 +31,27 @@ public class MainActivity extends AppCompatActivity {
     private ProgressBar progressBar;
 
     private FirebaseAuth mAuth;
+    // --- FIX: Add Firestore instance variable ---
+    private FirebaseFirestore db;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        // Initialize Firebase Auth
         mAuth = FirebaseAuth.getInstance();
+        // --- FIX: Initialize Firestore using the correct database name ---
+        db = FirebaseFirestore.getInstance("bugtracking-db");
 
-        // Initialize Views
         emailInput = findViewById(R.id.email);
         passwordInput = findViewById(R.id.password);
         loginButton = findViewById(R.id.loginButton);
         registerButton = findViewById(R.id.registerButton);
         progressBar = findViewById(R.id.progressBar);
 
-        // Set the click listener for the Login button
         loginButton.setOnClickListener(v -> loginUser());
 
-        // Set the click listener for the Register "button"
         registerButton.setOnClickListener(v -> {
-            // Navigate to SignUpActivity
             Intent intent = new Intent(MainActivity.this, SignUpActivity.class);
             startActivity(intent);
         });
@@ -56,10 +60,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        // Check if user is signed in (non-null) and update UI accordingly.
         FirebaseUser currentUser = mAuth.getCurrentUser();
         if (currentUser != null) {
-            // User is already logged in, so go directly to the Dashboard
             navigateToDashboard();
         }
     }
@@ -68,47 +70,64 @@ public class MainActivity extends AppCompatActivity {
         String email = emailInput.getText().toString().trim();
         String password = passwordInput.getText().toString().trim();
 
-        if (TextUtils.isEmpty(email)) {
-            emailInput.setError("Email is required.");
-            emailInput.requestFocus();
-            return;
-        }
-
-        if (TextUtils.isEmpty(password)) {
-            passwordInput.setError("Password is required.");
-            passwordInput.requestFocus();
+        if (TextUtils.isEmpty(email) || TextUtils.isEmpty(password)) {
+            if(TextUtils.isEmpty(email)) emailInput.setError("Email is required.");
+            if(TextUtils.isEmpty(password)) passwordInput.setError("Password is required.");
             return;
         }
 
         progressBar.setVisibility(View.VISIBLE);
-        loginButton.setEnabled(false); // Disable button to prevent multiple clicks
+        loginButton.setEnabled(false);
 
-        // Authenticate user with Firebase
         mAuth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
-                    progressBar.setVisibility(View.GONE);
-                    loginButton.setEnabled(true); // Re-enable button
-
                     if (task.isSuccessful()) {
-                        // --- THIS IS THE CRUCIAL FIX ---
-                        // Sign in success, navigate to the main part of the app
                         Log.d(TAG, "signInWithEmail:success");
-                        Toast.makeText(MainActivity.this, "Login Successful!", Toast.LENGTH_SHORT).show();
-                        navigateToDashboard();
+                        FirebaseUser user = mAuth.getCurrentUser();
+                        // --- BEST PRACTICE: Always ensure user data exists in Firestore after login ---
+                        saveOrUpdateUserInFirestore(user);
                     } else {
-                        // If sign in fails, display a message to the user.
                         Log.w(TAG, "signInWithEmail:failure", task.getException());
-                        Toast.makeText(MainActivity.this, "Authentication failed. Please check your credentials.",
-                                Toast.LENGTH_LONG).show();
+                        Toast.makeText(MainActivity.this, "Authentication failed. Please check your credentials.", Toast.LENGTH_LONG).show();
+                        progressBar.setVisibility(View.GONE);
+                        loginButton.setEnabled(true);
                     }
+                });
+    }
+
+    /**
+     * This method ensures a user document exists in Firestore.
+     * If it doesn't, it creates one. If it does, it merges the data (non-destructive).
+     */
+    private void saveOrUpdateUserInFirestore(FirebaseUser user) {
+        if (user == null) return;
+
+        Map<String, Object> userData = new HashMap<>();
+        userData.put("uid", user.getUid());
+        if (user.getDisplayName() != null) {
+            userData.put("name", user.getDisplayName());
+        }
+        userData.put("email", user.getEmail());
+
+        // SetOptions.merge() is crucial. It creates the document if it's missing,
+        // or updates the fields if it exists, without deleting other fields like 'role' or 'teamIds'.
+        db.collection("users").document(user.getUid())
+                .set(userData, SetOptions.merge())
+                .addOnSuccessListener(aVoid -> {
+                    Log.d(TAG, "User data confirmed in Firestore.");
+                    navigateToDashboard();
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Error saving user data to Firestore", e);
+                    // Even if Firestore fails, the user is logged in. Proceed to the app.
+                    navigateToDashboard();
                 });
     }
 
     private void navigateToDashboard() {
         Intent intent = new Intent(MainActivity.this, DashboardActivity.class);
-        // Clear the back stack so the user cannot navigate back to the login screen
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
-        finish(); // Close the MainActivity
+        finish();
     }
 }

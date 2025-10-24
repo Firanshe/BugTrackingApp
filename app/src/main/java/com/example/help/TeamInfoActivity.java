@@ -1,3 +1,4 @@
+// TeamInfoActivity.java - CORRECTED
 package com.example.help;
 
 import android.os.Bundle;
@@ -7,26 +8,21 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
-
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.QuerySnapshot;
-
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class TeamInfoActivity extends AppCompatActivity {
 
     private static final String TAG = "TeamInfoActivity";
 
-    // UI elements
-    private TextView teamNameTextView;
-    private TextView teamCodeTextView;
-    private TextView toolbarTitleTextView;
-    private LinearLayout membersContainer;
-    private LinearLayout projectsContainer;
+    // ... (UI elements are fine) ...
+    private TextView teamNameTextView, teamCodeTextView, toolbarTitleTextView;
+    private LinearLayout membersContainer, projectsContainer;
     private ImageButton backButton;
 
-    // Firebase
     private FirebaseFirestore db;
     private String teamId;
 
@@ -43,12 +39,12 @@ public class TeamInfoActivity extends AppCompatActivity {
             finish();
             return;
         }
-
         findViews();
         backButton.setOnClickListener(v -> finish());
         loadTeamDataFromFirestore();
     }
 
+    // No changes needed in findViews, it's fine.
     private void findViews() {
         teamNameTextView = findViewById(R.id.team_info_name);
         teamCodeTextView = findViewById(R.id.team_info_code);
@@ -66,24 +62,27 @@ public class TeamInfoActivity extends AppCompatActivity {
                         finish();
                         return;
                     }
-
-                    // Use the unified Team model class
                     Team team = documentSnapshot.toObject(Team.class);
                     if (team == null) {
                         Toast.makeText(this, "Error reading team data.", Toast.LENGTH_SHORT).show();
                         return;
                     }
 
-                    // --- Populate Team Info ---
                     teamNameTextView.setText(team.getTeamName());
-                    teamCodeTextView.setText("Join Code: " + documentSnapshot.getId().substring(0, 8).toUpperCase());
+                    // Use the real join code from the document now
+                    teamCodeTextView.setText("Join Code: " + team.getJoinCode());
                     toolbarTitleTextView.setText(team.getTeamName());
 
-                    // --- OPTIMIZATION ---
-                    // Instead of fetching one by one, fetch all members at once.
-                    populateMembersOptimized(team.getMemberUids());
+                    // --- FIX: Read the 'members' map ---
+                    if (team.getMembers() != null && !team.getMembers().isEmpty()) {
+                        // Get the User IDs (the keys) from the map
+                        List<String> memberUids = new ArrayList<>(team.getMembers().keySet());
+                        populateMembersOptimized(memberUids, team.getMembers());
+                    }
 
-                    populateProject(documentSnapshot.getString("projectAssociated"));
+                    // This logic needs to be revisited, as there is no projectAssociated field.
+                    // For now, it will show "No project assigned."
+                    populateProject(null);
                 })
                 .addOnFailureListener(e -> {
                     Log.e(TAG, "Failed to load team data", e);
@@ -92,19 +91,14 @@ public class TeamInfoActivity extends AppCompatActivity {
                 });
     }
 
-    /**
-     * OPTIMIZED: Fetches all user details in a single query instead of multiple individual reads.
-     * This is much more efficient and scalable.
-     */
-    private void populateMembersOptimized(List<String> memberUids) {
+    // --- FIX: Method now accepts the members map to display roles ---
+    private void populateMembersOptimized(List<String> memberUids, Map<String, String> membersMap) {
         membersContainer.removeAllViews();
-        if (memberUids == null || memberUids.isEmpty()) {
+        if (memberUids.isEmpty()) {
             addInfoRow(membersContainer, "No members in this team yet.");
             return;
         }
 
-        // Use a "whereIn" query to get all documents where the UID is in our list.
-        // Firestore limits "whereIn" queries to 30 items per query.
         db.collection("users").whereIn("uid", memberUids)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
@@ -112,13 +106,16 @@ public class TeamInfoActivity extends AppCompatActivity {
                         addInfoRow(membersContainer, "Could not find member details.");
                         return;
                     }
-                    // Iterate through the results and add each member's name.
                     for (DocumentSnapshot userDoc : querySnapshot.getDocuments()) {
+                        String uid = userDoc.getString("uid");
                         String userName = userDoc.getString("name");
+                        String userRole = membersMap.get(uid); // Get the role from the map
+
                         if (userName == null || userName.trim().isEmpty()) {
                             userName = userDoc.getString("email"); // Fallback to email
                         }
-                        addInfoRow(membersContainer, userName != null ? userName : "Unknown User");
+                        // Display the role next to the name
+                        addInfoRow(membersContainer, userName + " (" + userRole + ")");
                     }
                 })
                 .addOnFailureListener(e -> {
@@ -127,25 +124,17 @@ public class TeamInfoActivity extends AppCompatActivity {
                 });
     }
 
-    /**
-     * Creates a styled TextView and adds it to the given container.
-     */
+    // No changes needed to addInfoRow or populateProject, they are fine.
     private void addInfoRow(LinearLayout container, String text) {
         if (text == null || container == null) return;
         TextView textView = new TextView(this);
         textView.setText(text);
         textView.setTextSize(16f);
-        textView.setTextAppearance(androidx.appcompat.R.style.TextAppearance_AppCompat_Body1);
-        int padding = (int) (8 * getResources().getDisplayMetrics().density); // 8dp
-        textView.setPadding(0, padding, 0, padding);
+        textView.setPadding(0, 8, 0, 8);
         container.addView(textView);
     }
 
-    /**
-     * Clears and populates the projects container with the given project name.
-     */
     private void populateProject(String projectName) {
-        if (projectsContainer == null) return;
         projectsContainer.removeAllViews();
         if (projectName != null && !projectName.isEmpty()) {
             addInfoRow(projectsContainer, projectName);

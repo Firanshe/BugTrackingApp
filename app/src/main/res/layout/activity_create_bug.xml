@@ -226,7 +226,6 @@
                 app:cornerRadius="16dp"
                 app:strokeColor="@android:color/black"/>
 
-            <!-- 2. FIX: ADD THIS IMAGEVIEW FOR THE PREVIEW -->
             <ImageView
                 android:id="@+id/screenshot_preview"
                 android:layout_width="120dp"
@@ -237,7 +236,6 @@
                 android:scaleType="centerCrop"
                 android:visibility="gone"
                 tools:visibility="visible" />
-            <!-- End of new ImageView -->
 
             <!-- Crash Logs -->
             <com.google.android.material.textfield.TextInputLayout
